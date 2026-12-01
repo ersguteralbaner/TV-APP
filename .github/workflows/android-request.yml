@@ -71,6 +71,19 @@ jobs:
               updated = re.sub(r'(<string\s+name="app_name"[^>]*>)[^<]*(</string>)', r'\g<1>ILLYRIAN IPTV\2', s)
               if s != updated:
                   p.write_text(updated)
+          # Weekly TMDB feed and allow partial (even one-title) recommendations.
+          base = root / 'java/tv/own/owntv/core'
+          p = base / 'metadata/TmdbProvider.kt'
+          s = p.read_text()
+          assert '.append("/day")' in s
+          p.write_text(s.replace('.append("/day")', '.append("/week")'))
+          inv = manifest.read_text()
+          inv = inv.replace('TmdbProvider.kt\t/day\n', 'TmdbProvider.kt\t/week\n')
+          manifest.write_text(inv)
+          p = base / 'database/dao/TrendingDao.kt'
+          s = p.read_text()
+          assert 'MIN_ELIGIBLE_ITEMS = 4' in s
+          p.write_text(s.replace('MIN_ELIGIBLE_ITEMS = 4', 'MIN_ELIGIBLE_ITEMS = 1'))
           PY
           if grep -q 'version = release(36)' android/app/build.gradle.kts; then
             sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
