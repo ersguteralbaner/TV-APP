@@ -205,7 +205,7 @@ fun HomeScreen(
     val renderRows = orderedRows.filter { rowCanRender(it, state, showHeroFallback, sportsCards.size) }
     val firstDataRow = renderRows.firstOrNull { it != HomeRow.HERO && rowHasData(it, state, sportsCards.size) }
     val showAllHiddenState = orderedRows.isEmpty()
-    val showEmptyState = orderedRows.isNotEmpty() && renderRows.isEmpty()
+    val showEmptyState = orderedRows.isNotEmpty() && renderRows.isEmpty() && state.recentMovies.isEmpty() && state.recentSeries.isEmpty()
     val fullBleed = renderRows.firstOrNull() == HomeRow.TRENDING &&
         state.config.trendingStyle == HomeTrendingStyle.HERO
     // Trending layout = Posters only: the folded line on top follows the focused poster.
@@ -637,6 +637,16 @@ fun HomeScreen(
                         }
                     }
                     }
+                }
+                if (state.recentMovies.isNotEmpty()) item(key = "recent-movies") {
+                    FavoritePosterRow(title = stringResource(R.string.illyrian_new_movies), items = state.recentMovies,
+                        key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
+                        onItemClick = onOpenMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                }
+                if (state.recentSeries.isNotEmpty()) item(key = "recent-series") {
+                    FavoritePosterRow(title = stringResource(R.string.illyrian_new_series), items = state.recentSeries,
+                        key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
+                        onItemClick = onOpenSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
                 }
             }
         }
