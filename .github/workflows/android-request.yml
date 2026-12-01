@@ -170,10 +170,8 @@ jobs:
               s = s.replace(old, new)
               if relative.startswith('trending/'):
                   s = s.replace('language = row.providerLanguage,', 'language = ProviderCatalogMetadataParser.parse(row.name, row.year).language ?: row.providerLanguage,')
-                  s = s.replace('.filter { it.confidence >= bestConfidence - SCORE_TIE_WINDOW }', '.filter { it.confidence >= bestConfidence - SCORE_TIE_WINDOW && languageRank(it.variant.language, preferredBase) < 3 }')
               else:
                   s = s.replace('homeLanguageRank(it.snapshot.providerLanguage, preferredLanguage)', 'homeLanguageRank(tv.own.owntv.core.catalog.ProviderCatalogMetadataParser.parse(it.snapshot.providerRawName, it.snapshot.year).language ?: it.snapshot.providerLanguage, preferredLanguage)')
-                  s = s.replace('val deduplicated = resolved\n', 'val deduplicated = resolved.filter { homeLanguageRank(tv.own.owntv.core.catalog.ProviderCatalogMetadataParser.parse(it.snapshot.providerRawName, it.snapshot.year).language ?: it.snapshot.providerLanguage, preferredLanguage) < 3 }\n')
               p.write_text(s)
               for value in ('DE', 'MULTI', 'MULTILANG', 'MULTILINGUAL', 'MULTI AUDIO', 'MULTI-AUDIO', 'MULTIAUDIO', 'MEHRSPRACHIG', 'DUAL AUDIO', 'DUAL-AUDIO'):
                   inv += '1\tlocale\tcore/src/main/java/tv/own/owntv/core/' + relative + '\t' + value + '\n'
@@ -232,7 +230,7 @@ jobs:
           PY
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
-        # Rebuild 2.3.8 with webOS-style lazy metadata and bounded weekly feed.
+        # Rebuild 2.3.8 with language-ranked variants and all-language fallback.
         working-directory: android
         run: bash ./gradlew :app:assembleStandardDebug --stacktrace
       - uses: actions/upload-artifact@v4
