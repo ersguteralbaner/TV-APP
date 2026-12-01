@@ -1,0 +1,83 @@
+name: Import ILLYRIAN source
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import.yml']
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate and import project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          archive = Path('ILLYRIAN_IPTV_GitHub_Import.zip')
+          if not archive.exists():
+              assert Path('android/gradlew').is_file() and Path('webos/appinfo.json').is_file(), 'Missing source archive'
+          else:
+              with ZipFile(archive) as z:
+                  assert z.testzip() is None
+                  for i in z.infolist():
+                      p = PurePosixPath(i.filename)
+                      assert not p.is_absolute() and '..' not in p.parts
+                      assert p.parts[0] in ('android','webos','scripts','README.md','.gitignore','.github'), p
+                      if p.parts[0] == '.github':
+                          assert str(p) == '.github/workflows/build.yml', p
+                  z.extractall('.')
+              assert Path('android/gradlew').is_file()
+              assert Path('webos/appinfo.json').is_file()
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android webos scripts README.md .gitignore .github/workflows/build.yml
+          git update-index --chmod=+x android/gradlew scripts/build-webos.sh
+          if ! git diff --cached --quiet; then
+            git commit -m "Import ILLYRIAN Android TV and webOS sources"
+            git push origin HEAD:main
+          fi
+  android-tv:
+    needs: import
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-37'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile Android TV debug APK
+        working-directory: android
+        run: bash ./gradlew :app:assembleStandardDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ILLYRIAN-IPTV-AndroidTV-debug
+          path: android/app/build/outputs/apk/standard/debug/*.apk
+          if-no-files-found: error
+  webos:
+    needs: import
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: bash scripts/build-webos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ILLYRIAN-IPTV-webOS
+          path: dist/*.ipk
+          if-no-files-found: error
