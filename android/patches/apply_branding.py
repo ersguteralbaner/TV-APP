@@ -1,6 +1,6 @@
 from pathlib import Path
 import re
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageChops
 
 # Display resources only. Preserve identifiers, protocol names, legal notices,
 # and the names of genuinely external projects/services.
@@ -86,6 +86,23 @@ for p in (core / 'res/drawable').glob('owntv_*.xml'):
     target = core / 'res/drawable-xxhdpi' / (name + '.png')
     target.parent.mkdir(exist_ok=True)
     art.save(target)
+    p.unlink()
+    images += 1
+
+# Status bar and Android themed icons require a monochrome alpha mask.
+r, g, b, a = icon.split()
+light = ImageChops.lighter(ImageChops.lighter(r,g),b).point(lambda v: 255 if v >= 120 else 0)
+mono = Image.new('RGBA', icon.size, 'white')
+mono.putalpha(ImageChops.multiply(light,a))
+for name in ('owntv_notification','owntv_icon_monochrome'):
+    p = core / 'res/drawable' / (name + '.xml')
+    if not p.exists():
+        continue
+    raw = p.read_text()
+    w = re.search(r'android:width="([0-9.]+)dp"', raw)
+    h = re.search(r'android:height="([0-9.]+)dp"', raw)
+    dims = (round(float(w[1])*3) if w else 324, round(float(h[1])*3) if h else 324)
+    fit(mono, dims, .75 if name.endswith('monochrome') else .95).save(core / 'res/drawable-xxhdpi' / (name+'.png'))
     p.unlink()
     images += 1
 
