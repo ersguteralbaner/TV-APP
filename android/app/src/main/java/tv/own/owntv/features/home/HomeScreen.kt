@@ -173,6 +173,16 @@ fun HomeScreen(
         kotlinx.coroutines.delay(500)
         focusedMeta = focusedMovie?.let { vm.focusedMovieMetadata(it) } ?: focusedSeries?.let { vm.focusedSeriesMetadata(it) }
     }
+    LaunchedEffect(state.trendingItems, state.recentMovies, state.recentSeries) {
+        if (focusedMovie == null && focusedSeries == null) {
+            when (val first = state.trendingItems.firstOrNull()) {
+                is TrendingHomeItem.Movie -> selectMovie(first.movie)
+                is TrendingHomeItem.Series -> selectSeries(first.series)
+                null -> state.recentMovies.firstOrNull()?.let(selectMovie)
+                    ?: state.recentSeries.firstOrNull()?.let(selectSeries)
+            }
+        }
+    }
     val hasFocusedVod = focusedMovie != null || focusedSeries != null
     // Asked for only while the row is switched on (Layout → Home rows); off costs nothing.
     val sportsCards = if (HomeRow.LIVE_SPORTS in state.config.visibleOrder) {
@@ -413,7 +423,7 @@ fun HomeScreen(
                     // of the list remembers its focused child.
                     .focusGroup(),
                 state = listState,
-                contentPadding = PaddingValues(top = if (fullBleed || posterItem != null) 0.dp else NoHeroTop, bottom = 48.mpx),
+                contentPadding = PaddingValues(top = if (hasFocusedVod || fullBleed || posterItem != null) 0.dp else NoHeroTop, bottom = 48.mpx),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
             ) {
                 itemsIndexed(renderRows, key = { _, row -> row.name }) { index, row ->
@@ -541,6 +551,11 @@ fun HomeScreen(
                                     firstFocusRequester = firstItemFocusRequester ?: heroFocus,
                                     onCardFocusChanged = { index, hasFocus ->
                                         if (hasFocus) {
+                                            when (val selected = state.heroItems.getOrNull(index)) {
+                                                is HeroItem.MovieHero -> selectMovie(selected.movie)
+                                                is HeroItem.SeriesHero -> selectSeries(selected.series)
+                                                else -> Unit
+                                            }
                                             if (previewIndex != index) {
                                                 heroPreviewEngine.stop() // stop the previous card's video first
                                                 previewIndex = -1 // the dwell timer starts it again after 3 s
