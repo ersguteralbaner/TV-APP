@@ -105,6 +105,37 @@ jobs:
           s = p.read_text()
           assert 'MIN_ELIGIBLE_ITEMS = 4' in s
           p.write_text(s.replace('MIN_ELIGIBLE_ITEMS = 4', 'MIN_ELIGIBLE_ITEMS = 1'))
+          # Match webOS: up to 20 available titles per type, from three weekly pages.
+          def replace_checked(relative, pairs):
+              p = base / relative
+              s = p.read_text()
+              for old, new in pairs:
+                  assert old in s, relative + ': ' + old
+                  s = s.replace(old, new)
+              p.write_text(s)
+          replace_checked('trending/TrendingMatcher.kt', [
+              ('MAX_PER_MEDIA_TYPE = 10', 'MAX_PER_MEDIA_TYPE = 20'),
+              ('MAX_TOTAL = 10', 'MAX_TOTAL = 40'),
+              ('series.take(MAX_TOTAL)', 'series.take(MAX_PER_MEDIA_TYPE)'),
+              ('movies.take(MAX_TOTAL - selectedSeries.size)', 'movies.take(MAX_PER_MEDIA_TYPE)'),
+          ])
+          replace_checked('metadata/MetadataProvider.kt', [('TRENDING_CANDIDATE_LIMIT = 25', 'TRENDING_CANDIDATE_LIMIT = 60')])
+          replace_checked('trending/TrendingRepository.kt', [
+              ('BALANCED_TARGET = 5', 'BALANCED_TARGET = 20'),
+              ('MAX_PAGES = 2', 'MAX_PAGES = 3'),
+              ('val seriesTarget = if (movieResult.selections.size >= BALANCED_TARGET) {\n            BALANCED_TARGET\n        } else {\n            TrendingMatcher.MAX_TOTAL - movieResult.selections.size\n        }', 'val seriesTarget = BALANCED_TARGET'),
+              ('if (\n            enabled.movies &&', 'while (\n            enabled.movies &&'),
+              ('if (\n            enabled.series &&', 'while (\n            enabled.series &&'),
+              ('movieResult = matchMovies(movieCandidates)\n            }', 'movieResult = matchMovies(movieCandidates)\n            } else break'),
+              ('seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            }', 'seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            } else break'),
+          ])
+          replace_checked('home/HomeFeed.kt', [
+              ('val seriesTarget = if (movies.size >= 5) 5 else TrendingMatcher.MAX_TOTAL - movies.size', 'val seriesTarget = TrendingMatcher.MAX_PER_MEDIA_TYPE'),
+              ('movies.take(TrendingMatcher.MAX_TOTAL - selectedSeries.size)', 'movies.take(TrendingMatcher.MAX_PER_MEDIA_TYPE)'),
+          ])
+          replace_checked('model/HomeRow.kt', [
+              ('if (HomeRow.TRENDING !in hidden) add(HomeRow.TRENDING)\n            addAll(order.filter { it != HomeRow.TRENDING && it.implemented && it !in hidden })', 'if (HomeRow.HERO !in hidden) add(HomeRow.HERO)\n            if (HomeRow.TRENDING !in hidden) add(HomeRow.TRENDING)\n            addAll(order.filter { it != HomeRow.HERO && it != HomeRow.TRENDING && it.implemented && it !in hidden })'),
+          ])
           PY
           if grep -q 'version = release(36)' android/app/build.gradle.kts; then
             sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
