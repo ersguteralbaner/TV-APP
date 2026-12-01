@@ -154,6 +154,30 @@ jobs:
               ('val dueAt = now + span * DAY_MS', 'val dueAt = now + SAME_DAY_WINDOW_MS'),
               ('SAME_DAY_WINDOW_MS = DAY_MS', 'SAME_DAY_WINDOW_MS = DAY_MS / 4'),
           ])
+          # Recognize MULTI on newly imported catalogs and reparse existing variants at ranking time.
+          p = base / 'catalog/ProviderCatalogMetadata.kt'
+          s = p.read_text()
+          old_codes = re.search(r'private const val LANGUAGE_CODES = "([^"]+)"', s)[1]
+          new_codes = 'MULTI AUDIO|MULTI-AUDIO|MULTIAUDIO|MULTILANG|MULTILINGUAL|MEHRSPRACHIG|DUAL AUDIO|DUAL-AUDIO|MULTI|' + old_codes
+          p.write_text(s.replace(old_codes, new_codes))
+          inv = manifest.read_text().replace('ProviderCatalogMetadata.kt\t' + old_codes + '\n', 'ProviderCatalogMetadata.kt\t' + new_codes + '\n')
+          for relative in ('trending/TrendingMatcher.kt', 'home/HomeFeed.kt'):
+              p = base / relative
+              s = p.read_text()
+              old = 'language == preferred -> 0\n        language == "EN" -> 1\n        language == null -> 2\n        else -> 3'
+              new = 'language == "DE" -> 0\n        language in setOf("MULTI", "MULTILANG", "MULTILINGUAL", "MULTI AUDIO", "MULTI-AUDIO", "MULTIAUDIO", "MEHRSPRACHIG", "DUAL AUDIO", "DUAL-AUDIO") -> 1\n        language == "EN" -> 2\n        else -> 3'
+              assert old in s
+              s = s.replace(old, new)
+              if relative.startswith('trending/'):
+                  s = s.replace('language = row.providerLanguage,', 'language = ProviderCatalogMetadataParser.parse(row.name, row.year).language ?: row.providerLanguage,')
+                  s = s.replace('.filter { it.confidence >= bestConfidence - SCORE_TIE_WINDOW }', '.filter { it.confidence >= bestConfidence - SCORE_TIE_WINDOW && languageRank(it.variant.language, preferredBase) < 3 }')
+              else:
+                  s = s.replace('homeLanguageRank(it.snapshot.providerLanguage, preferredLanguage)', 'homeLanguageRank(tv.own.owntv.core.catalog.ProviderCatalogMetadataParser.parse(it.snapshot.providerRawName, it.snapshot.year).language ?: it.snapshot.providerLanguage, preferredLanguage)')
+                  s = s.replace('val deduplicated = resolved\n', 'val deduplicated = resolved.filter { homeLanguageRank(tv.own.owntv.core.catalog.ProviderCatalogMetadataParser.parse(it.snapshot.providerRawName, it.snapshot.year).language ?: it.snapshot.providerLanguage, preferredLanguage) < 3 }\n')
+              p.write_text(s)
+              for value in ('DE', 'MULTI', 'MULTILANG', 'MULTILINGUAL', 'MULTI AUDIO', 'MULTI-AUDIO', 'MULTIAUDIO', 'MEHRSPRACHIG', 'DUAL AUDIO', 'DUAL-AUDIO'):
+                  inv += '1\tlocale\tcore/src/main/java/tv/own/owntv/core/' + relative + '\t' + value + '\n'
+          manifest.write_text(inv)
           # Verify the shared capacity contract before compiling.
           matcher = (base / 'trending/TrendingMatcher.kt').read_text()
           dao = (base / 'database/dao/TrendingDao.kt').read_text()
