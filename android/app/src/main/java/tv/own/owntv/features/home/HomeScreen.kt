@@ -126,7 +126,7 @@ private val RowGap = 40.mpx
 private val HeroLift = 60.mpx
 
 /** Screen-top to the Keep watching heading under the full hero (`top: 744px`, less [HeroLift]), less the row gap. */
-private val HeroHeight = 744.mpx - HeroLift - RowGap
+private val HeroHeight = 790.mpx - HeroLift - RowGap
 
 /** Screen-top to the first row heading once the hero is folded (`top: 228px`), less the row gap. */
 private val CompactHeroHeight = 228.mpx - RowGap
@@ -953,7 +953,19 @@ private fun TrendingHero(
                     modifier = Modifier.widthIn(max = 760.mpx),
                 )
             }
-            Spacer(Modifier.height(36.mpx))
+            if (extras.cast.isNotEmpty()) {
+                Spacer(Modifier.height(12.mpx))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.mpx)) {
+                    extras.cast.forEach { actor ->
+                        Column(Modifier.width(90.mpx), horizontalAlignment = Alignment.CenterHorizontally) {
+                            AsyncImage(model = MetadataImages.profile(actor.profilePath), contentDescription = actor.name,
+                                contentScale = ContentScale.Crop, modifier = Modifier.size(58.mpx).clip(androidx.compose.foundation.shape.CircleShape))
+                            Text(actor.name, style = stageText(13, 500), color = StageColors.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.mpx))
             Row(horizontalArrangement = Arrangement.spacedBy(14.mpx), verticalAlignment = Alignment.CenterVertically) {
                 val isMovie = item is TrendingHomeItem.Movie
                 // The labelled buttons get what the two round ones leave, as one group: long French or
