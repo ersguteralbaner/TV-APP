@@ -82,6 +82,8 @@ data class TrendingDetailsMetadata(
 @Immutable
 data class HomeUiState(
     val trendingItems: List<TrendingHomeItem> = emptyList(),
+    val recentMovies: List<MovieEntity> = emptyList(),
+    val recentSeries: List<SeriesEntity> = emptyList(),
     val activeTrendingIndex: Int = 0,
     val trendingPreferredLanguage: String = "EN",
     val trendingSeasonCounts: Map<Long, Int> = emptyMap(),
@@ -410,8 +412,11 @@ class HomeViewModel(
     private suspend fun loadHomeData(profileId: Long) {
         val previous = _uiState.value
         val data = feed.load(profileId)
+        val recent = withContext(Dispatchers.IO) { loadRecentVod(profileId) }
         _uiState.value = HomeUiState(
             trendingItems = data.trendingItems,
+            recentMovies = recent.first,
+            recentSeries = recent.second,
             activeTrendingIndex = previous.activeTrendingIndex
                 .coerceIn(0, (data.trendingItems.size - 1).coerceAtLeast(0)),
             trendingPreferredLanguage = data.trendingPreferredLanguage,
@@ -435,6 +440,35 @@ class HomeViewModel(
         _uiState.value.trendingItems.getOrNull(_uiState.value.activeTrendingIndex)?.let(::resolveTrendingExtras)
         // Keep watching shows every card as a still, so each needs its artwork up front, not on focus.
         _uiState.value.heroItems.indices.forEach { resolveHeroMetadata(it) }
+    }
+
+    private suspend fun loadRecentVod(profileId: Long): Pair<List<MovieEntity>, List<SeriesEntity>> {
+        val movieSources = tv.own.owntv.core.repository.activeSourceIds(settings, sourceDao, profileId, MediaType.MOVIE)
+        val seriesSources = tv.own.owntv.core.repository.activeSourceIds(settings, sourceDao, profileId, MediaType.SERIES)
+        val movieCust = customize.observeVisible(profileId, MediaType.MOVIE).first()
+        val seriesCust = customize.observeVisible(profileId, MediaType.SERIES).first()
+        val kids = profileDao.getById(profileId)?.isKids == true
+        val movieCats = if (movieSources.isEmpty()) emptySet() else AdultCategoryClassifier.hiddenCategoryIds(categoryDao.observe(movieSources, MediaType.MOVIE).first(), movieCust.hiddenCategories, kids)
+        val seriesCats = if (seriesSources.isEmpty()) emptySet() else AdultCategoryClassifier.hiddenCategoryIds(categoryDao.observe(seriesSources, MediaType.SERIES).first(), seriesCust.hiddenCategories, kids)
+        val movies = if (movieSources.isEmpty()) emptyList() else {
+            val paging = movieDao.pagingAllDateAdded(movieSources)
+            try {
+                val page = paging.load(androidx.paging.PagingSource.LoadParams.Refresh(null, 120, false))
+                (page as? androidx.paging.PagingSource.LoadResult.Page<Int, MovieEntity>)?.data.orEmpty()
+                    .filter { it.addedAt != null && it.categoryId !in movieCats && tv.own.owntv.core.customize.CustomizeKeys.movie(it) !in movieCust.hiddenItems }
+                    .take(30).map { it.copy(name = movieCust.displayName(it)) }
+            } finally { paging.invalidate() }
+        }
+        val series = if (seriesSources.isEmpty()) emptyList() else {
+            val paging = seriesDao.pagingAllDateAdded(seriesSources)
+            try {
+                val page = paging.load(androidx.paging.PagingSource.LoadParams.Refresh(null, 120, false))
+                (page as? androidx.paging.PagingSource.LoadResult.Page<Int, SeriesEntity>)?.data.orEmpty()
+                    .filter { it.addedAt != null && it.categoryId !in seriesCats && tv.own.owntv.core.customize.CustomizeKeys.series(it) !in seriesCust.hiddenItems }
+                    .take(30).map { it.copy(name = seriesCust.displayName(it)) }
+            } finally { paging.invalidate() }
+        }
+        return movies to series
     }
 
     private fun resolveHeroMetadata(index: Int) {
