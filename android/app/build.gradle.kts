@@ -51,11 +51,11 @@ android {
         // need a manual edit here. The fallbacks are only used for local/debug builds — pinned HIGH
         // (99999, mirroring versionName 99.99.99) so a local/debug APK is always "newer" than any
         // published release and installs straight over it (no INSTALL_FAILED_VERSION_DOWNGRADE).
-        versionCode = (System.getenv("VERSION_CODE") ?: "20303").toInt()
+        versionCode = (System.getenv("VERSION_CODE") ?: "20304").toInt()
         // CI injects VERSION_NAME from the git tag for releases. The fallback is only ever used by
         // LOCAL builds (i.e. debug), so we pin it to 99.99.99 — that way a dev build is always "newer"
         // than any published release and the in-app updater never offers an "update" while developing.
-        versionName = System.getenv("VERSION_NAME") ?: "2.3.3"
+        versionName = System.getenv("VERSION_NAME") ?: "2.3.4"
 
         // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
         // release-signed (so they can update an installed production build without changing its data).
@@ -89,6 +89,9 @@ android {
             ?: localSigningProps.getProperty("owntv.edgeKey")
             ?: ""
         buildConfigField("String", "TMDB_EDGE_KEY", "\"${edgeKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+
+        // Bundled TMDB API key for the private ILLYRIAN build; not a translatable UI string.
+        buildConfigField("String", "ILLYRIAN_TMDB_KEY", "\"e3a1e17e244549e2cae62b80b6d88315\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
