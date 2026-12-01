@@ -58,13 +58,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Install Android SDK packages
-        shell: bash
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install Android API 37
         run: |
-          command -v sdkmanager
-          # GitHub hosted Ubuntu already includes Android command-line tools.
-          # Avoid the obsolete SDK package named tools.
-          sdkmanager --install 'platform-tools' 'platforms;android-37'
+          sdkmanager --version
+          sdkmanager --install 'platforms;android-37'
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
         working-directory: android
