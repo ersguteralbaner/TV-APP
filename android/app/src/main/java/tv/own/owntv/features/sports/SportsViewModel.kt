@@ -399,7 +399,6 @@ class SportsViewModel(
             if (!has) return@transformLatest emit(ChannelSearch.NotSearched)
             if (w == null) return@transformLatest emit(ChannelSearch.Checking)
             if (w != WatchWindow.Open && m.state != MatchState.PRE && m.state != MatchState.IN) return@transformLatest emit(ChannelSearch.Closed(w as WatchWindow))
-            emit(ChannelSearch.Searching)
             val found = watchReader.found(m) { SportsMemory.rememberedFor(c, it) }
             when {
                 found != null -> emit(ChannelSearch.Found(found))
@@ -409,7 +408,7 @@ class SportsViewModel(
                     emit(ChannelSearch.Found(watchReader.watchFor(listOf(m)) { SportsMemory.rememberedFor(c, it) }[m.key].orEmpty()))
                 }
             }
-        }.flowOn(Dispatchers.Default)
+        }.onStart { emit(ChannelSearch.Searching) }.flowOn(Dispatchers.Default)
         combine(boards, config, search, pageFilter, playlists) { b, c, s, f, lists ->
             val appLanguage = Locale.getDefault().language
             val filter = f ?: WatchFilter.from(c, appLanguage, lists.map { it.first })
