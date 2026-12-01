@@ -15,7 +15,7 @@ jobs:
   android-tv:
     if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Request Android APK build ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -247,7 +247,13 @@ jobs:
       - name: Compile Android TV debug APK
         # Rebuild 2.3.8 with language-ranked variants and all-language fallback.
         working-directory: android
-        run: bash ./gradlew :app:assembleStandardDebug --stacktrace
+        run: |
+          echo "Runner resources:"
+          free -h
+          nproc
+          df -h .
+          # One bounded JVM for Kotlin and Gradle; avoid a separate 8 GB compiler daemon.
+          bash ./gradlew :app:assembleStandardDebug --stacktrace --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false
       - uses: actions/upload-artifact@v4
         with:
           name: ILLYRIAN-IPTV-AndroidTV-debug
