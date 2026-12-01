@@ -123,10 +123,10 @@ jobs:
               ('MAX_ITEMS_PER_MEDIA_TYPE = 10', 'MAX_ITEMS_PER_MEDIA_TYPE = 20'),
               ('MAX_TRENDING_ITEMS = 10', 'MAX_TRENDING_ITEMS = 40'),
           ])
-          replace_checked('metadata/MetadataProvider.kt', [('TRENDING_CANDIDATE_LIMIT = 25', 'TRENDING_CANDIDATE_LIMIT = 100')])
+          replace_checked('metadata/MetadataProvider.kt', [('TRENDING_CANDIDATE_LIMIT = 25', 'TRENDING_CANDIDATE_LIMIT = 60')])
           replace_checked('trending/TrendingRepository.kt', [
               ('BALANCED_TARGET = 5', 'BALANCED_TARGET = 20'),
-              ('MAX_PAGES = 2', 'MAX_PAGES = 5'),
+              ('MAX_PAGES = 2', 'MAX_PAGES = 3'),
               ('val seriesTarget = if (movieResult.selections.size >= BALANCED_TARGET) {\n            BALANCED_TARGET\n        } else {\n            TrendingMatcher.MAX_TOTAL - movieResult.selections.size\n        }', 'val seriesTarget = BALANCED_TARGET'),
               ('if (\n            enabled.movies &&', 'while (\n            enabled.movies &&'),
               ('if (\n            enabled.series &&', 'while (\n            enabled.series &&'),
@@ -136,6 +136,23 @@ jobs:
           replace_checked('home/HomeFeed.kt', [
               ('val seriesTarget = if (movies.size >= 5) 5 else TrendingMatcher.MAX_TOTAL - movies.size', 'val seriesTarget = TrendingMatcher.MAX_PER_MEDIA_TYPE'),
               ('movies.take(TrendingMatcher.MAX_TOTAL - selectedSeries.size)', 'movies.take(TrendingMatcher.MAX_PER_MEDIA_TYPE)'),
+          ])
+          # Publish ranked feed data without waiting for provider episodes or TMDB details.
+          p = base / 'trending/TrendingRepository.kt'
+          s = p.read_text()
+          a = s.index('        // Provider season inventory')
+          b = s.index('        val items = details.mapIndexed', a)
+          s = s[:a] + '        val details: List<Pair<TrendingSelection, MetadataCacheEntity?>> = selections.map { it to null }\n        val enrichmentMs = 0L\n\n' + s[b:]
+          s = s.replace('val useNetwork = gateOpen &&\n            (force || stored == null || now - stored.fetchedAt >= TrendingScheduleStore.SAME_DAY_WINDOW_MS)', 'val useNetwork = stored == null || now - stored.fetchedAt >= TrendingScheduleStore.SAME_DAY_WINDOW_MS')
+          s = s.replace('val gateOpen = force || stored == null || !alreadyBuilt || now >= dueAt', 'val gateOpen = force || stored == null || !alreadyBuilt || now >= dueAt || now - stored.fetchedAt >= TrendingScheduleStore.SAME_DAY_WINDOW_MS')
+          p.write_text(s)
+          # Drop only the obsolete reviewed literals removed with the eager detail block.
+          inv = manifest.read_text()
+          inv = '\n'.join(line for line in inv.split('\n') if not ('TrendingRepository.kt\t' in line and any(fragment in line for fragment in ('provider season load failed', 'provider seasons checked=', 'seriesId=$seriesId loaded=', 'detail fallback count='))))
+          manifest.write_text(inv)
+          replace_checked('trending/TrendingScheduleStore.kt', [
+              ('val dueAt = now + span * DAY_MS', 'val dueAt = now + SAME_DAY_WINDOW_MS'),
+              ('SAME_DAY_WINDOW_MS = DAY_MS', 'SAME_DAY_WINDOW_MS = DAY_MS / 4'),
           ])
           # Verify the shared capacity contract before compiling.
           matcher = (base / 'trending/TrendingMatcher.kt').read_text()
