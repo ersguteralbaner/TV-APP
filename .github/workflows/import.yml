@@ -1,9 +1,14 @@
 name: Import ILLYRIAN source
 on:
   workflow_dispatch:
+    inputs:
+      build_android:
+        description: 'Android TV APK zusätzlich erstellen (nur auf Anforderung)'
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ['.github/workflows/import.yml', 'android/**', 'webos/**', 'scripts/**']
+    paths: ['.github/workflows/import.yml', 'webos/**', 'scripts/**']
 permissions:
   contents: read
 concurrency:
@@ -54,6 +59,7 @@ jobs:
           fi
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   android-tv:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
     needs: import
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -109,6 +115,7 @@ jobs:
           if-no-files-found: error
   publish-release:
     needs: [import, android-tv, webos]
+    if: ${{ always() && needs.import.result == 'success' && needs.webos.result == 'success' && (needs.android-tv.result == 'success' || needs.android-tv.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -117,6 +124,7 @@ jobs:
         with:
           ref: ${{ needs.import.outputs.revision }}
       - uses: actions/download-artifact@v4
+        if: ${{ needs.android-tv.result == 'success' }}
         with:
           name: ILLYRIAN-IPTV-AndroidTV-debug
           path: release/android
@@ -131,18 +139,21 @@ jobs:
           SOURCE_REVISION: ${{ needs.import.outputs.revision }}
         run: |
           set -euo pipefail
+          mkdir -p release/android
           mapfile -t apks < <(find release/android -type f -name '*.apk')
           mapfile -t ipks < <(find release/webos -type f -name '*.ipk')
-          test "${#apks[@]}" -eq 1
+          test "${#apks[@]}" -le 1
           test "${#ipks[@]}" -eq 1
           version=$(python3 -c 'import json; print(json.load(open("webos/appinfo.json"))["version"])')
           tag="v${version}-build.${GITHUB_RUN_NUMBER}"
           mkdir -p release/assets
-          cp "${apks[0]}" release/assets/ILLYRIAN-IPTV-AndroidTV.apk
+          if [ "${#apks[@]}" -eq 1 ]; then
+            cp "${apks[0]}" release/assets/ILLYRIAN-IPTV-AndroidTV.apk
+          fi
           cp "${ipks[0]}" release/assets/ILLYRIAN-IPTV-webOS.ipk
-          (cd release/assets && sha256sum *.apk *.ipk > SHA256SUMS.txt)
+          (cd release/assets && sha256sum *.ipk > SHA256SUMS.txt && if compgen -G "*.apk" >/dev/null; then sha256sum *.apk >> SHA256SUMS.txt; fi)
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/assets/* --clobber
           else
-            gh release create "$tag" release/assets/* --target "$SOURCE_REVISION" --title "ILLYRIAN IPTV $version | Build $GITHUB_RUN_NUMBER" --notes "Automatischer Build aus $SOURCE_REVISION. Android TV: Debug-APK (Alpha, nicht funktionsgleich mit webOS verifiziert). LG webOS: IPK. Keine Geräte-Funktionstests durch diesen Workflow." --latest
+            gh release create "$tag" release/assets/* --target "$SOURCE_REVISION" --title "ILLYRIAN IPTV $version | Build $GITHUB_RUN_NUMBER" --notes "Automatischer Build aus $SOURCE_REVISION. LG webOS: IPK. Android TV: Debug-APK nur bei expliziter Anforderung (Alpha, Funktionsgleichheit nicht verifiziert). Keine Geräte-Funktionstests durch diesen Workflow." --latest
           fi
