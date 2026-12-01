@@ -638,12 +638,12 @@ fun HomeScreen(
                     }
                     }
                 }
-                if (state.recentMovies.isNotEmpty()) item(key = "recent-movies") {
+                if (state.recentMovies.isNotEmpty()) item(key = R.string.illyrian_new_movies) {
                     FavoritePosterRow(title = stringResource(R.string.illyrian_new_movies), items = state.recentMovies,
                         key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
                         onItemClick = onOpenMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
                 }
-                if (state.recentSeries.isNotEmpty()) item(key = "recent-series") {
+                if (state.recentSeries.isNotEmpty()) item(key = R.string.illyrian_new_series) {
                     FavoritePosterRow(title = stringResource(R.string.illyrian_new_series), items = state.recentSeries,
                         key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
                         onItemClick = onOpenSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
