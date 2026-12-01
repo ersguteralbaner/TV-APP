@@ -129,6 +129,10 @@ jobs:
               ('movieResult = matchMovies(movieCandidates)\n            }', 'movieResult = matchMovies(movieCandidates)\n            } else break'),
               ('seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            }', 'seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            } else break'),
           ])
+          replace_checked('database/dao/TrendingDao.kt', [
+              ('MAX_ITEMS_PER_MEDIA_TYPE = 10', 'MAX_ITEMS_PER_MEDIA_TYPE = 20'),
+              ('MAX_TRENDING_ITEMS = 10', 'MAX_TRENDING_ITEMS = 40'),
+          ])
           replace_checked('home/HomeFeed.kt', [
               ('val seriesTarget = if (movies.size >= 5) 5 else TrendingMatcher.MAX_TOTAL - movies.size', 'val seriesTarget = TrendingMatcher.MAX_PER_MEDIA_TYPE'),
               ('movies.take(TrendingMatcher.MAX_TOTAL - selectedSeries.size)', 'movies.take(TrendingMatcher.MAX_PER_MEDIA_TYPE)'),
