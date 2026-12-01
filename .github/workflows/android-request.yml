@@ -43,6 +43,33 @@ jobs:
             sdkmanager --install 'platforms;android-36'
             sed -i 's/version = release(37)/version = release(36)/g' android/app/build.gradle.kts android/baselineprofile/build.gradle.kts
           fi
+      - name: Prepare pinned Core with ILLYRIAN companion branding
+        shell: bash
+        run: |
+          git clone --depth 1 --branch core-1.0.71 https://github.com/ahXN00/OwnTV_Core.git android-core
+          test "$(git -C android-core rev-parse HEAD)" = "0b60ef6d25e03a24193f1a5680cb239816fd8625"
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64
+          root = Path('android-core/core/src/main')
+          p = root / 'java/tv/own/owntv/core/companion/CompanionHtml.kt'
+          s = p.read_text()
+          logo = base64.b64encode(Path('android/app/src/main/res/drawable-nodpi/illyrian_icon.png').read_bytes()).decode('ascii')
+          old = '<span class="dot">$LOGO_SVG</span>'
+          assert old in s
+          s = s.replace(old, '<img width="40" height="40" alt="" src="data:image/png;base64,' + logo + '"/>')
+          p.write_text(s)
+          import re
+          for p in (root / 'res').glob('values*/**/*.xml'):
+              s = p.read_text()
+              updated = re.sub(r'(<string\s+name="app_name"[^>]*>)[^<]*(</string>)', r'\g<1>ILLYRIAN IPTV\2', s)
+              if s != updated:
+                  p.write_text(updated)
+          PY
+          if grep -q 'version = release(36)' android/app/build.gradle.kts; then
+            sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
+          fi
+          echo "owntv.corePath=$PWD/android-core" >> android/gradle.properties
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
         working-directory: android
