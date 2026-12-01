@@ -279,7 +279,7 @@ fun HomeScreen(
 
     // The fold: the list starts again at the top, so the rows sit right under the one-line hero.
     LaunchedEffect(inRows) {
-        if (fullBleed) runCatching { listState.scrollToItem(0) }
+        if (fullBleed && !inRows) runCatching { listState.scrollToItem(0) }
     }
 
     LaunchedEffect(orderedRows, state.trendingItems, state.heroItems, state.recentLive, state.favoriteLive, state.recentGuide, state.favoriteGuide, state.continueMovies, state.continueSeries, state.favoriteMovies, state.favoriteSeries, restoreFocus, restoreTrendingSearchFocus) {
@@ -364,9 +364,9 @@ fun HomeScreen(
         }
     }
     val trendingItem = state.trendingItems.getOrNull(state.activeTrendingIndex)
-        ?.takeIf { fullBleed && state.trendingItems.size >= TrendingDao.MIN_ELIGIBLE_ITEMS }
+        ?.takeIf { fullBleed && state.trendingItems.isNotEmpty() }
     val posterItem = state.trendingItems.getOrNull(posterIndex)
-        ?.takeIf { posterHero && state.trendingItems.size >= TrendingDao.MIN_ELIGIBLE_ITEMS }
+        ?.takeIf { posterHero && state.trendingItems.isNotEmpty() }
     // ▲ from the row right under a folded hero unfolds it and lands on Play — there is nothing focusable
     // in the one-line form for focus search to find.
     val firstRowUnderHero = renderRows.getOrNull(1).takeIf { fullBleed }
@@ -384,7 +384,7 @@ fun HomeScreen(
 
     // The Stage page itself is painted by the shell, full width, so it also runs under a docked rail.
     Box(modifier.fillMaxSize()) {
-        trendingItem?.let { TrendingBackdrop(it, folded = inRows, modifier = Modifier.align(Alignment.TopEnd)) }
+        trendingItem?.let { TrendingBackdrop(it, folded = false, modifier = Modifier.align(Alignment.TopEnd)) }
         posterItem?.let { TrendingBackdrop(it, folded = true, modifier = Modifier.align(Alignment.TopEnd)) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
             LazyColumn(
@@ -428,30 +428,8 @@ fun HomeScreen(
                     ) {
                     CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
                         when (row) {
-                            HomeRow.TRENDING -> if (state.trendingItems.size < TrendingDao.MIN_ELIGIBLE_ITEMS) {
-                                // Too few titles to be a "trending" row at all, so the row is not drawn.
-                            } else if (!fullBleed || trendingItem == null) {
-                                posterItem?.let { FoldedHeroLine(it, contentStart, height = CompactHeroHeight + RowGap) }
-                                TrendingPosterRow(
-                                    // Room for the focused poster's lift under the heading when the line sits above.
-                                    headerGap = if (posterItem != null) 16.mpx else 0.dp,
-                                    // Compose's one-line poster title is 10 px shorter than Chrome's (measured).
-                                    bottomGap = if (posterItem != null) 10.mpx else 0.dp,
-                                    onItemFocused = { posterIndex = it },
-                                    title = row.displayTitle(),
-                                    items = state.trendingItems,
-                                    start = contentStart,
-                                    onItemClick = { item ->
-                                        onActivateTrending(item) {
-                                            trendingToast.show(trendingUnavailableMessage)
-                                            vm.refresh()
-                                        }
-                                    },
-                                    onFocus = onNonHeroFocused,
-                                    firstItemFocusRequester = firstItemFocusRequester ?: trendingPrimaryFocus,
-                                    track = track,
-                                )
-                            } else {
+                            HomeRow.TRENDING -> if (state.trendingItems.isNotEmpty()) {
+                                if (fullBleed && trendingItem != null) {
                                 val favourite = when (trendingItem) {
                                     is TrendingHomeItem.Movie -> trendingItem.movie.id in favoriteMovies
                                     is TrendingHomeItem.Series -> trendingItem.series.id in favoriteSeries
@@ -463,7 +441,7 @@ fun HomeScreen(
                                     extras = state.trendingExtras[trendingItem.stableKey] ?: TrendingExtras(),
                                     seasonCount = (trendingItem as? TrendingHomeItem.Series)?.let { state.trendingSeasonCounts[it.series.id] },
                                     favourite = favourite,
-                                    folded = inRows,
+                                    folded = false,
                                     start = contentStart,
                                     primaryFocusRequester = playFocus,
                                     trailerFocusRequester = trendingTrailerFocus,
@@ -508,6 +486,22 @@ fun HomeScreen(
                                         }
                                     },
                                 )
+                                }
+                                val groups = listOf(
+                                    stringResource(R.string.illyrian_week_movies) to state.trendingItems.filterIsInstance<TrendingHomeItem.Movie>(),
+                                    stringResource(R.string.illyrian_week_series) to state.trendingItems.filterIsInstance<TrendingHomeItem.Series>(),
+                                )
+                                groups.filter { it.second.isNotEmpty() }.forEachIndexed { index, (title, items) ->
+                                    Spacer(Modifier.height(20.mpx))
+                                    TrendingPosterRow(
+                                        title = title, items = items, start = contentStart,
+                                        onItemClick = { item -> onActivateTrending(item) { trendingToast.show(trendingUnavailableMessage); vm.refresh() } },
+                                        onFocus = onNonHeroFocused,
+                                        firstItemFocusRequester = if (!fullBleed && index == 0) firstItemFocusRequester else null,
+                                        track = track,
+                                        onItemFocused = { i -> vm.navigateTrending(state.trendingItems.indexOf(items[i])) },
+                                    )
+                                }
                             }
 
                             HomeRow.HERO -> if (state.heroItems.isNotEmpty()) {
@@ -707,7 +701,7 @@ fun HomeScreen(
 }
 
 private fun rowHasData(row: HomeRow, state: HomeUiState, sportsCards: Int): Boolean = when (row) {
-    HomeRow.TRENDING -> state.trendingItems.size >= TrendingDao.MIN_ELIGIBLE_ITEMS
+    HomeRow.TRENDING -> state.trendingItems.isNotEmpty()
     HomeRow.LIVE_SPORTS -> sportsCards > 0
     HomeRow.HERO -> state.heroItems.isNotEmpty()
     HomeRow.RECENT_CHANNELS -> when (state.config.recentLiveMode) {
