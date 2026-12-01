@@ -164,6 +164,16 @@ fun HomeScreen(
     sportsVm: tv.own.owntv.features.sports.SportsViewModel = org.koin.androidx.compose.koinViewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    var focusedMovie by remember { mutableStateOf<MovieEntity?>(null) }
+    var focusedSeries by remember { mutableStateOf<SeriesEntity?>(null) }
+    var focusedMeta by remember { mutableStateOf<MetadataCacheEntity?>(null) }
+    val selectMovie: (MovieEntity) -> Unit = { focusedSeries = null; focusedMovie = it; focusedMeta = null }
+    val selectSeries: (SeriesEntity) -> Unit = { focusedMovie = null; focusedSeries = it; focusedMeta = null }
+    LaunchedEffect(focusedMovie, focusedSeries) {
+        kotlinx.coroutines.delay(500)
+        focusedMeta = focusedMovie?.let { vm.focusedMovieMetadata(it) } ?: focusedSeries?.let { vm.focusedSeriesMetadata(it) }
+    }
+    val hasFocusedVod = focusedMovie != null || focusedSeries != null
     // Asked for only while the row is switched on (Layout → Home rows); off costs nothing.
     val sportsCards = if (HomeRow.LIVE_SPORTS in state.config.visibleOrder) {
         sportsVm.homeRow.collectAsStateWithLifecycle().value
@@ -384,12 +394,20 @@ fun HomeScreen(
 
     // The Stage page itself is painted by the shell, full width, so it also runs under a docked rail.
     Box(modifier.fillMaxSize()) {
-        trendingItem?.let { TrendingBackdrop(it, folded = false, modifier = Modifier.align(Alignment.TopEnd)) }
-        posterItem?.let { TrendingBackdrop(it, folded = true, modifier = Modifier.align(Alignment.TopEnd)) }
+        if (!hasFocusedVod) trendingItem?.let { TrendingBackdrop(it, folded = false, modifier = Modifier.align(Alignment.TopEnd)) }
+        if (!hasFocusedVod) posterItem?.let { TrendingBackdrop(it, folded = true, modifier = Modifier.align(Alignment.TopEnd)) }
+        if (hasFocusedVod) {
+            val art = MetadataImages.backdrop(focusedMeta?.backdropPath, size = "w1280")
+                ?: focusedMovie?.backdropUrl ?: focusedSeries?.backdropUrl
+                ?: focusedMovie?.posterUrl ?: focusedSeries?.posterUrl
+            AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).height(620.mpx).dissolveEdges(start = 0.34f, bottom = 0.38f))
+        }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(top = if (hasFocusedVod) 490.mpx else 0.dp)
                     .onFocusChanged { if (it.hasFocus) onChildFocused() }
                     // ▶ out of the rail comes back to the card it left from (rail carry-over): every level
                     // of the list remembers its focused child.
@@ -429,7 +447,7 @@ fun HomeScreen(
                     CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
                         when (row) {
                             HomeRow.TRENDING -> if (state.trendingItems.isNotEmpty()) {
-                                if (fullBleed && trendingItem != null) {
+                                if (fullBleed && trendingItem != null && !hasFocusedVod) {
                                 val favourite = when (trendingItem) {
                                     is TrendingHomeItem.Movie -> trendingItem.movie.id in favoriteMovies
                                     is TrendingHomeItem.Series -> trendingItem.series.id in favoriteSeries
@@ -499,7 +517,13 @@ fun HomeScreen(
                                         onFocus = onNonHeroFocused,
                                         firstItemFocusRequester = if (!fullBleed && index == 0) firstItemFocusRequester else null,
                                         track = track,
-                                        onItemFocused = { i -> vm.navigateTrending(state.trendingItems.indexOf(items[i])) },
+                                        onItemFocused = { i ->
+                                            vm.navigateTrending(state.trendingItems.indexOf(items[i]))
+                                            when (val item = items[i]) {
+                                                is TrendingHomeItem.Movie -> selectMovie(item.movie)
+                                                is TrendingHomeItem.Series -> selectSeries(item.series)
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -593,6 +617,7 @@ fun HomeScreen(
                                 poster = { it.posterUrl },
                                 start = contentStart,
                                 onItemClick = onOpenMovie,
+                                onItemFocused = selectMovie,
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 track = track,
@@ -607,6 +632,7 @@ fun HomeScreen(
                                 poster = { it.posterUrl },
                                 start = contentStart,
                                 onItemClick = onOpenSeries,
+                                onItemFocused = selectSeries,
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 track = track,
@@ -641,12 +667,43 @@ fun HomeScreen(
                 if (state.recentMovies.isNotEmpty()) item(key = R.string.illyrian_new_movies) {
                     FavoritePosterRow(title = stringResource(R.string.illyrian_new_movies), items = state.recentMovies,
                         key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
-                        onItemClick = onOpenMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                        onItemClick = onOpenMovie, onItemFocused = selectMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
                 }
                 if (state.recentSeries.isNotEmpty()) item(key = R.string.illyrian_new_series) {
                     FavoritePosterRow(title = stringResource(R.string.illyrian_new_series), items = state.recentSeries,
                         key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
-                        onItemClick = onOpenSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                        onItemClick = onOpenSeries, onItemFocused = selectSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                }
+            }
+        }
+        if (hasFocusedVod) {
+            val title = focusedMeta?.title ?: focusedMovie?.name ?: focusedSeries?.name.orEmpty()
+            Column(Modifier.align(Alignment.TopStart).padding(start = contentStart, top = 72.mpx).width(900.mpx)) {
+                val logo = MetadataImages.logo(focusedMeta?.logoPath)
+                if (logo != null) {
+                    tv.own.owntv.ui.stage.StageTitleArt(url = logo, contentDescription = title,
+                        onFailed = {}, modifier = Modifier.fillMaxWidth().height(100.mpx))
+                } else Text(title, style = stageText(52, 800), color = StageColors.Text, maxLines = 2)
+                val plot = focusedMeta?.overview ?: focusedMovie?.plot ?: focusedSeries?.plot
+                plot?.let { Text(it, style = stageText(20, 400), color = StageColors.Body, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
+                    tv.own.owntv.core.metadata.MetadataCast.parse(focusedMeta?.castJson).take(6).forEach { actor ->
+                        Column(Modifier.width(90.mpx), horizontalAlignment = Alignment.CenterHorizontally) {
+                            AsyncImage(model = MetadataImages.profile(actor.profilePath), contentDescription = actor.name, contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(56.mpx).clip(androidx.compose.foundation.shape.CircleShape))
+                            Text(actor.name, style = stageText(13, 500), color = StageColors.Body, maxLines = 1)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
+                    focusedMeta?.trailerKey?.takeIf { it.isNotBlank() }?.let { key ->
+                        StageButton(text = stringResource(R.string.home_trending_trailer), icon = OwnTVIcon.PLAY_CIRCLE,
+                            onClick = { trailerTitle = title; trailerVideoKey = key }, modifier = Modifier.focusRequester(trendingTrailerFocus))
+                    }
+                    StageButton(text = stringResource(R.string.home_trending_all_versions), icon = OwnTVIcon.LAYERS,
+                        onClick = { onOpenTrendingSearch(focusedMovie?.canonicalTitle?.takeIf { it.isNotBlank() }
+                            ?: focusedSeries?.canonicalTitle?.takeIf { it.isNotBlank() } ?: title) },
+                        modifier = Modifier.focusRequester(trendingVersionsFocus))
                 }
             }
         }
@@ -1287,6 +1344,7 @@ private fun <T> FavoritePosterRow(
     firstItemFocusRequester: FocusRequester?,
     track: (FocusRequester) -> Unit,
     modifier: Modifier = Modifier,
+    onItemFocused: (T) -> Unit = {},
 ) {
     Column(modifier) {
         HomeRowHeader(title, small = items.size.toString(), start = start)
@@ -1304,7 +1362,7 @@ private fun <T> FavoritePosterRow(
                     modifier = Modifier
                         .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
                         .tracked(track = track)
-                        .onFocusChanged { if (it.hasFocus) onFocus() },
+                        .onFocusChanged { if (it.hasFocus) { onItemFocused(item); onFocus() } },
                 ) {
                     AsyncImage(model = poster(item), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
