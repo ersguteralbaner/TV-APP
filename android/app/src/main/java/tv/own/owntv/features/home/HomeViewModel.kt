@@ -71,6 +71,7 @@ data class TrendingExtras(
     val versions: Int = 1,
     /** TMDB title art, shown instead of the text title when there is one (as the films/series hero). */
     val logoUrl: String? = null,
+    val cast: List<tv.own.owntv.core.metadata.CastMember> = emptyList(),
 )
 
 @Immutable
@@ -315,6 +316,7 @@ class HomeViewModel(
                         genres = genres,
                         versions = runCatching { versionCount(item) }.getOrDefault(1),
                         logoUrl = MetadataImages.logo(cache?.logoPath),
+                        cast = tv.own.owntv.core.metadata.MetadataCast.parse(cache?.castJson).take(6),
                     )
                 }
                 _uiState.value = _uiState.value.copy(trendingExtras = _uiState.value.trendingExtras + (key to extras))
