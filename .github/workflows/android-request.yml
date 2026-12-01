@@ -220,6 +220,7 @@ jobs:
           if grep -q 'version = release(36)' android/app/build.gradle.kts; then
             sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
           fi
+          python3 android/patches/apply_sports.py
           echo "owntv.corePath=$PWD/android-core" >> android/gradle.properties
       - name: Verify bundled TMDB key and weekly feeds
         shell: bash

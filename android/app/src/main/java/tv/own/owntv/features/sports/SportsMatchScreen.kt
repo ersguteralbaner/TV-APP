@@ -123,7 +123,6 @@ fun SportsMatchScreen(
     var revealed by remember(m.key) { mutableStateOf(false) }
     var focused by remember(m.key) { mutableStateOf<WatchOption?>(null) }
     var initialFocusDone by remember(m.key) { mutableStateOf(false) }
-    var previewFocused by remember(m.key) { mutableStateOf(false) }
     var returnToRow by remember(m.key) { mutableStateOf(false) }
     val previewFocus = remember { FocusRequester() }
     val channelList = rememberLazyListState()
@@ -236,7 +235,7 @@ fun SportsMatchScreen(
                     MatchTab.LINEUPS -> item { Lineups(m, state.summary) }
                     MatchTab.TABLE -> item { TablePreview(state.standings, m, onOpenLeague) }
                     MatchTab.FORM -> item { Form(m, state.summary) }
-                    MatchTab.BROADCASTS -> item { Broadcasts(m, (state.search as? ChannelSearch.Found)?.options) }
+                    MatchTab.BROADCASTS -> item { Broadcasts(m, (state.search as? ChannelSearch.Found)?.options, state.bsdBroadcasts) }
                 }
             }
             }
@@ -268,7 +267,6 @@ fun SportsMatchScreen(
                     radius = 28.mpx,
                     focusStyle = StageFocus.FX,
                     modifier = Modifier.fillMaxWidth().focusRequester(previewFocus)
-                        .onFocusChanged { previewFocused = it.isFocused }
                         .onPreviewKeyEvent { e ->
                             if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) {
                                 returnToRow = true; true
@@ -298,12 +296,9 @@ fun SportsMatchScreen(
                         ChannelRow(
                             o, m,
                             onClick = {
-                                if (focused?.channel?.id == o.channel.id && !previewFocused && o.channel.id == shown.firstOrNull()?.channel?.id && !initialFocusDone) play(o)
-                                else {
-                                    focused = o
-                                    if (previewOn) liveVm.playPreview(o.channel)
-                                    runCatching { previewFocus.requestFocus() }
-                                }
+                                focused = o
+                                if (previewOn) liveVm.playPreview(o.channel)
+                                runCatching { previewFocus.requestFocus() }
                             },
                             onHold = { vm.rememberChannel(m, o.channel) },
                             modifier = Modifier
@@ -360,9 +355,10 @@ private val MatchTab.label: Int get() = when (this) {
  * the broadcasters ESPN lists, United States services only. The page's list scrolls, so this does too.
  */
 @Composable
-private fun Broadcasts(m: Match, found: List<WatchOption>?) {
+private fun Broadcasts(m: Match, found: List<WatchOption>?, bsd: List<tv.own.owntv.core.sports.BsdHint>) {
     Column(Modifier.fillMaxWidth().padding(18.mpx), verticalArrangement = Arrangement.spacedBy(9.mpx)) {
         Text(stringResource(R.string.sports_broadcasts_guide), style = stageText(20, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        byCountry(bsd.map { it.country to it.name }).forEach { (country, names) -> BroadcastGroup(country, names) }
         val guide = found?.filter { it.tier == WatchTier.GUIDE || it.tier == WatchTier.EVENT }
         when {
             guide == null -> Text(stringResource(R.string.sports_broadcasts_find_first), style = stageText(18, 400), color = StageColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -677,6 +673,7 @@ internal fun ChannelRow(o: WatchOption, m: Match, onClick: () -> Unit, onHold: (
                 playing -> Triple(StageColors.Muted, null, stringResource(R.string.sports_playing_now))
                 o.tier == WatchTier.GUIDE -> Triple(TierGuide, OwnTVIcon.EPG, o.guideTitle?.let { stringResource(R.string.sports_reason_guide, it) } ?: stringResource(R.string.sports_confirmed))
                 o.tier == WatchTier.EVENT -> Triple(TierEvent, OwnTVIcon.LIVE_TV, stringResource(R.string.sports_reason_event))
+                o.tier == WatchTier.BSD -> Triple(TierEvent, OwnTVIcon.LIVE_TV, o.bsdHint?.name ?: stringResource(R.string.sports_confirmed))
                 o.tier == WatchTier.REMEMBERED -> Triple(TierPick, OwnTVIcon.STAR, stringResource(R.string.sports_reason_pick, leagueName(m)))
                 else -> Triple(StageColors.Muted, null, stringResource(R.string.sports_reason_likely, leagueName(m)))
             }
