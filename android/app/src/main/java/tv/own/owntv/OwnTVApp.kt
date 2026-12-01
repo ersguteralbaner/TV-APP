@@ -155,6 +155,15 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
                     settings.setTmdbApiKey(BuildConfig.ILLYRIAN_TMDB_KEY)
                 }
                 settings.applyStageDefaults()
+                val sourceDao = GlobalContext.get().get<tv.own.owntv.core.database.dao.SourceDao>()
+                val trending = GlobalContext.get().get<tv.own.owntv.core.trending.TrendingRepository>()
+                val profileId = settings.activeProfileId.first()
+                if (profileId >= 0) {
+                    kotlinx.coroutines.delay(8_000L)
+                    sourceDao.sourceIdsForProfile(profileId).forEach { id ->
+                        runCatching { trending.refresh(id) }
+                    }
+                }
             }
         }
         // Sports: core decides from Auto rebuild whether the stored board is due ("on every app start",
