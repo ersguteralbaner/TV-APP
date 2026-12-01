@@ -6,8 +6,13 @@ on:
     paths: ['.github/workflows/import.yml', 'android/**', 'webos/**', 'scripts/**']
 permissions:
   contents: read
+concurrency:
+  group: illyrian-main-build
+  cancel-in-progress: true
 jobs:
   import:
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -16,6 +21,7 @@ jobs:
         with:
           ref: main
       - name: Validate and import project
+        id: source
         run: |
           python3 - <<'PY'
           from pathlib import Path, PurePosixPath
@@ -46,6 +52,7 @@ jobs:
             git commit -m "Import ILLYRIAN Android TV and webOS sources"
             git push origin HEAD:main
           fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   android-tv:
     needs: import
     runs-on: ubuntu-latest
@@ -53,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ needs.import.outputs.revision }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -93,10 +100,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ needs.import.outputs.revision }}
       - run: bash scripts/build-webos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ILLYRIAN-IPTV-webOS
           path: dist/*.ipk
           if-no-files-found: error
+  publish-release:
+    needs: [import, android-tv, webos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.import.outputs.revision }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ILLYRIAN-IPTV-AndroidTV-debug
+          path: release/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: ILLYRIAN-IPTV-webOS
+          path: release/webos
+      - name: Publish direct installation files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REVISION: ${{ needs.import.outputs.revision }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find release/android -type f -name '*.apk')
+          mapfile -t ipks < <(find release/webos -type f -name '*.ipk')
+          test "${#apks[@]}" -eq 1
+          test "${#ipks[@]}" -eq 1
+          version=$(python3 -c 'import json; print(json.load(open("webos/appinfo.json"))["version"])')
+          tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+          mkdir -p release/assets
+          cp "${apks[0]}" release/assets/ILLYRIAN-IPTV-AndroidTV.apk
+          cp "${ipks[0]}" release/assets/ILLYRIAN-IPTV-webOS.ipk
+          (cd release/assets && sha256sum *.apk *.ipk > SHA256SUMS.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/assets/* --clobber
+          else
+            gh release create "$tag" release/assets/* --target "$SOURCE_REVISION" --title "ILLYRIAN IPTV $version | Build $GITHUB_RUN_NUMBER" --notes "Automatischer Build aus $SOURCE_REVISION. Android TV: Debug-APK (Alpha, nicht funktionsgleich mit webOS verifiziert). LG webOS: IPK. Keine Geräte-Funktionstests durch diesen Workflow." --latest
+          fi
