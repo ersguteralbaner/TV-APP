@@ -94,7 +94,14 @@ jobs:
               s = s.replace(old, new)
               inv = manifest.read_text()
               import re
-              pattern = r'(?m)^(\d+)(\t[^\t]+\t[^\n]*TrendingRepository\.kt\t' + re.escape(stage) + r')
+              pattern = r'(?m)^(\d+)(\t[^\t]+\t[^\n]*TrendingRepository\.kt\t' + re.escape(stage) + r')$'
+              def decrement(m):
+                  return str(int(m[1])-1) + m[2] if int(m[1]) > 1 else ''
+              inv, count = re.subn(pattern, decrement, inv)
+              assert count == 1
+              manifest.write_text(inv)
+          p.write_text(s)
+          p = base / 'database/dao/TrendingDao.kt'
           s = p.read_text()
           assert 'MIN_ELIGIBLE_ITEMS = 4' in s
           p.write_text(s.replace('MIN_ELIGIBLE_ITEMS = 4', 'MIN_ELIGIBLE_ITEMS = 1'))
