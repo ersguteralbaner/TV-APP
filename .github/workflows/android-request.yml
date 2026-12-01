@@ -80,6 +80,105 @@ jobs:
           inv = manifest.read_text()
           inv = inv.replace('TmdbProvider.kt\t/day\n', 'TmdbProvider.kt\t/week\n')
           manifest.write_text(inv)
+          # Retain successful matches if an optional second page fails.
+          p = base / 'trending/TrendingRepository.kt'
+          s = p.read_text()
+          for media, feed, candidates, result, match in [
+              ('MOVIE', 'movieFeed', 'movieCandidates', 'movieResult', 'matchMovies(movieCandidates)'),
+              ('TV', 'seriesFeed', 'seriesCandidates', 'seriesResult', 'matchSeries(seriesCandidates, seriesTarget)'),
+          ]:
+              stage = 'movie candidates' if media == 'MOVIE' else 'TV candidates'
+              old = f'if (!loadNextPage({feed}, MetadataType.{media})) {{\n                return preserveFailure(sourceId, "{stage}", language, totalStarted)\n            }}\n            {candidates} = {feed}.candidates\n            {result} = {match}'
+              new = f'if (loadNextPage({feed}, MetadataType.{media})) {{\n                {candidates} = {feed}.candidates\n                {result} = {match}\n            }}'
+              assert old in s
+              s = s.replace(old, new)
+              inv = manifest.read_text()
+              import re
+              pattern = r'(?m)^(\d+)(\t[^\t]+\t[^\n]*TrendingRepository\.kt\t' + re.escape(stage) + r')
+          s = p.read_text()
+          assert 'MIN_ELIGIBLE_ITEMS = 4' in s
+          p.write_text(s.replace('MIN_ELIGIBLE_ITEMS = 4', 'MIN_ELIGIBLE_ITEMS = 1'))
+          PY
+          if grep -q 'version = release(36)' android/app/build.gradle.kts; then
+            sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
+          fi
+          echo "owntv.corePath=$PWD/android-core" >> android/gradle.properties
+      - name: Verify bundled TMDB key and weekly feeds
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re, json, urllib.request, urllib.parse, urllib.error
+          from pathlib import Path
+          s = Path('android/app/build.gradle.kts').read_text()
+          m = re.search(r'ILLYRIAN_TMDB_KEY[^\n]*?([a-fA-F0-9]{32})', s)
+          assert m, 'Bundled TMDB v3 API key missing or malformed'
+          for media in ('movie', 'tv'):
+              url = 'https://api.themoviedb.org/3/trending/' + media + '/week?' + urllib.parse.urlencode({'api_key': m[1], 'page': 1})
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as response:
+                      data = json.load(response)
+                  assert data.get('results'), 'Empty TMDB feed: ' + media
+                  print('TMDB weekly feed OK:', media, len(data['results']))
+              except urllib.error.HTTPError as e:
+                  raise SystemExit('TMDB weekly feed failed: ' + media + ' HTTP ' + str(e.code)) from None
+              except urllib.error.URLError:
+                  raise SystemExit('TMDB weekly feed network failure: ' + media) from None
+          PY
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile Android TV debug APK
+        working-directory: android
+        run: bash ./gradlew :app:assembleStandardDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ILLYRIAN-IPTV-AndroidTV-debug
+          path: android/app/build/outputs/apk/standard/debug/*.apk
+          if-no-files-found: error
+  publish-android:
+    needs: android-tv
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ILLYRIAN-IPTV-AndroidTV-debug
+          path: release/android
+      - name: Publish Android-only requested build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          s = Path("android/app/build.gradle.kts").read_text()
+          match = re.search(r'versionName\s*=\s*System\.getenv\("VERSION_NAME"\)\s*\?:\s*"([0-9.]+)"', s)
+          assert match, "Android versionName not found"
+          print(match.group(1))
+          PY
+          )
+          mapfile -t apks < <(find release/android -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          mkdir -p release/assets
+          cp "${apks[0]}" "release/assets/ILLYRIAN-IPTV-AndroidTV-$version.apk"
+          (cd release/assets && sha256sum *.apk > SHA256SUMS.txt)
+          tag="android-v${version}-build.${GITHUB_RUN_NUMBER}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/assets/* --clobber
+          else
+            gh release create "$tag" release/assets/* --target "$GITHUB_SHA" --title "ILLYRIAN IPTV Android TV $version | Build $GITHUB_RUN_NUMBER" --notes "Requested Android TV alpha debug APK. Native ExoPlayer and mpv recovery; device playback and parity with webOS not verified. No webOS package rebuilt." --prerelease --latest=false
+          fi
+
+              def decrement(m):
+                  return str(int(m[1])-1) + m[2] if int(m[1]) > 1 else ''
+              inv, count = re.subn(pattern, decrement, inv)
+              assert count == 1
+              manifest.write_text(inv)
+          p.write_text(s)
           p = base / 'database/dao/TrendingDao.kt'
           s = p.read_text()
           assert 'MIN_ELIGIBLE_ITEMS = 4' in s
