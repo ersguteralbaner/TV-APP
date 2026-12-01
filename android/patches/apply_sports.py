@@ -74,7 +74,7 @@ for key, count in inventory.items():
     if key[0] not in changed or key in counts and counts[key] == count:
         continue
     # In the existing files, only new technical literals in the patch are classified.
-    if key[0].endswith('BsdSports.kt') or key[1] in (' ', '$it*'):
+    if key[0].endswith('BsdSports.kt') or key[1] in ('', '$it*'):
         counts[key] = count
-        cats[key] = cats.get(key, 'technical')
+        cats[key] = cats.get(key, 'empty' if key[1] == '' else 'technical')
 mod.SAFE_MANIFEST.write_text(mod._serialize_safe({key: (count, cats[key]) for key, count in counts.items()}))
