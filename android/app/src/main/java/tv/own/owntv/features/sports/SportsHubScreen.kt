@@ -142,6 +142,11 @@ fun SportsHubScreen(
     val soon = state.board.matches.filter { it.state == MatchState.PRE && it.startMs > now && it.passes() }
         .sortedWith(compareBy<Match>({ config.rankOf(it.sport, it.feed).first }, { config.rankOf(it.sport, it.feed).second }, { it.startMs })).take(12)
     val onNow = state.onNow.values.flatten().take(6)
+    val warm = (live + soon).distinctBy { it.key }.take(10)
+    androidx.compose.runtime.LaunchedEffect(warm.map { it.key }, state.hasPlaylist) {
+        if (state.hasPlaylist) vm.prefetchSports(warm) else vm.stopSportsPrefetch()
+    }
+    DisposableEffect(vm) { onDispose { vm.stopSportsPrefetch() } }
 
     val featuredFocus = remember { FocusRequester() }
     val chipFocus = remember { FocusRequester() }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
@@ -343,6 +344,28 @@ class SportsViewModel(
 
     /** Set by Find channels on the open match page; reset when another match opens. */
     private val findAsked = MutableStateFlow(false)
+    private var warmJob: Job? = null
+    private var warmKeys: List<String> = emptyList()
+
+    /** Warm the visible first ten games serially, never start any playback. */
+    fun prefetchSports(matches: List<Match>) {
+        val first = matches.distinctBy { it.key }.take(10)
+        val keys = first.map { it.key }
+        if (keys == warmKeys && warmJob?.isActive == true) return
+        warmJob?.cancel()
+        warmKeys = keys
+        warmJob = viewModelScope.launch(Dispatchers.Default) {
+            val c = config.first()
+            if (!hasPlaylist.first()) return@launch
+            for (m in first) {
+                if (repository.board.value.summaries[m.key] == null) repository.refetch(m)
+                watchReader.watchFor(listOf(m)) { SportsMemory.rememberedFor(c, it) }
+                delay(350)
+            }
+        }
+    }
+
+    fun stopSportsPrefetch() { warmJob?.cancel(); warmJob = null; warmKeys = emptyList() }
 
     /** Find channels: search this match's channels (only this match, only now). */
     fun findChannels() { findAsked.value = true }
@@ -360,8 +383,7 @@ class SportsViewModel(
         // Find channels' window is judged on the match fetched now, not the stored copy: a match can run
         // long, and a kick-off can move. Re-judged each minute while the page is open.
         val window = flow {
-            emit(null)
-            val fresh = repository.refetch(m) ?: m
+            val fresh = repository.board.value.match(m.key) ?: m
             while (true) {
                 val b = repository.board.value
                 val now = System.currentTimeMillis()
@@ -375,7 +397,8 @@ class SportsViewModel(
             val asked = av as Boolean
             if (!has) return@transformLatest emit(ChannelSearch.NotSearched)
             if (w == null) return@transformLatest emit(ChannelSearch.Checking)
-            if (w != WatchWindow.Open) return@transformLatest emit(ChannelSearch.Closed(w as WatchWindow))
+            if (w != WatchWindow.Open && m.state != MatchState.PRE && m.state != MatchState.IN) return@transformLatest emit(ChannelSearch.Closed(w as WatchWindow))
+            emit(ChannelSearch.Searching)
             val found = watchReader.found(m) { SportsMemory.rememberedFor(c, it) }
             when {
                 found != null -> emit(ChannelSearch.Found(found))
@@ -478,7 +501,8 @@ class SportsViewModel(
 
     fun open(match: Match?) {
         pageFilter.value = null
-        findAsked.value = false
+        if (match != null) stopSportsPrefetch()
+        findAsked.value = match != null
         openMatch.value = match
     }
 

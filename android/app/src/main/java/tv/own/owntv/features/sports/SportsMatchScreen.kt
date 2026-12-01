@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,7 +121,12 @@ fun SportsMatchScreen(
     val m = state.match
     var tab by remember { mutableStateOf(MatchTab.TIMELINE) }
     var revealed by remember(m.key) { mutableStateOf(false) }
-    var focused by remember { mutableStateOf<WatchOption?>(null) }
+    var focused by remember(m.key) { mutableStateOf<WatchOption?>(null) }
+    var initialFocusDone by remember(m.key) { mutableStateOf(false) }
+    var previewFocused by remember(m.key) { mutableStateOf(false) }
+    var returnToRow by remember(m.key) { mutableStateOf(false) }
+    val previewFocus = remember { FocusRequester() }
+    val channelList = rememberLazyListState()
     val firstRow = remember { FocusRequester() }
     val tabFocus = remember { FocusRequester() }
     // A side of the score box under focus: the key hints say OK opens its team page.
@@ -130,17 +136,24 @@ fun SportsMatchScreen(
 
     // The focused channel plays in the box above after the focus settles, exactly as in Live TV.
     val previewOn by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
-    LaunchedEffect(focused?.channel?.id, previewOn) {
+    LaunchedEffect(focused?.channel?.id, previewOn, active) {
         val ch = focused?.channel ?: return@LaunchedEffect
-        if (!previewOn) return@LaunchedEffect
-        kotlinx.coroutines.delay(700)
-        liveVm.playPreview(ch)
+        if (previewOn && active) liveVm.playPreview(ch)
     }
     // Focus follows the search: the tabs while there is no list (Find channels' button goes away while it
     // runs, and must not take focus with it), the first channel once there is one.
-    LaunchedEffect(state.search::class, state.list.shown.isNotEmpty()) {
-        kotlinx.coroutines.delay(60)
-        runCatching { if (state.list.shown.isNotEmpty()) firstRow.requestFocus() else tabFocus.requestFocus() }
+    LaunchedEffect(m.key, state.list.shown.isNotEmpty(), active) {
+        if (!active) return@LaunchedEffect
+        if (state.list.shown.isNotEmpty() && !initialFocusDone) {
+            focused = state.list.shown.firstOrNull { it.channel.id == vm.lastPlayedChannelId } ?: state.list.shown.first()
+            val index = state.list.shown.indexOfFirst { it.channel.id == focused?.channel?.id }
+            if (index >= 0) channelList.scrollToItem(index)
+            kotlinx.coroutines.delay(60)
+            initialFocusDone = runCatching { firstRow.requestFocus() }.getOrDefault(false)
+        } else if (state.list.shown.isEmpty() && !initialFocusDone) {
+            kotlinx.coroutines.delay(60)
+            runCatching { tabFocus.requestFocus() }
+        }
     }
 
     val sep = stringResource(R.string.content_epg_bits_separator)
@@ -148,7 +161,16 @@ fun SportsMatchScreen(
     val zap = shown.map { it.channel }
     val play: (WatchOption) -> Unit = { o -> vm.playedFrom(m, shown, o.channel); onPlayChannel(o.channel, zap) }
     // Back from the player: focus the channel that was playing, not the first.
-    val focusTarget = shown.firstOrNull { it.channel.id == vm.lastPlayedChannelId } ?: shown.firstOrNull()
+    val focusTarget = shown.firstOrNull { it.channel.id == focused?.channel?.id } ?: shown.firstOrNull()
+    LaunchedEffect(returnToRow) {
+        if (returnToRow) {
+            val index = shown.indexOfFirst { it.channel.id == focused?.channel?.id }
+            if (index >= 0) channelList.scrollToItem(index)
+            kotlinx.coroutines.delay(60)
+            runCatching { firstRow.requestFocus() }
+            returnToRow = false
+        }
+    }
 
     Box(modifier.fillMaxSize()) {
         // Up and Down stay on this page: a held ▲ must never run out of the page.
@@ -240,14 +262,26 @@ fun SportsMatchScreen(
                     return@Column
                 }
                 val video = focused ?: shown.firstOrNull()
-                GuideVideo(
+                StageSurface(
+                    onClick = { video?.let(play) },
+                    enabled = video != null,
+                    radius = 28.mpx,
+                    focusStyle = StageFocus.FX,
+                    modifier = Modifier.fillMaxWidth().focusRequester(previewFocus)
+                        .onFocusChanged { previewFocused = it.isFocused }
+                        .onPreviewKeyEvent { e ->
+                            if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) {
+                                returnToRow = true; true
+                            } else false
+                        },
+                ) { _ -> GuideVideo(
                     channel = video?.channel,
                     channelLine = video?.channel?.let { listOfNotNull(it.number?.toString(), ProviderTags.parse(it.name).name).joinToString(sep) },
                     nowTitle = video?.guideTitle,
                     previewEngine = liveVm.previewEngine,
                     showVideo = previewOn && focused != null,
                     modifier = Modifier.fillMaxWidth(),
-                )
+                ) }
                 Row(Modifier.fillMaxWidth().padding(top = 18.mpx), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         pluralStringResource(R.plurals.sports_watch_live_count, state.list.total, state.list.total),
@@ -259,15 +293,22 @@ fun SportsMatchScreen(
                 }
                 FilterChips(state.filter, onOpenFilters)
                 // Ends above the key hints at the bottom of the screen, which would otherwise cover the last rows.
-                LazyColumn(Modifier.weight(1f).padding(top = 6.mpx, bottom = 84.mpx).focusRestorer().focusGroup()) {
+                LazyColumn(Modifier.weight(1f).padding(top = 6.mpx, bottom = 84.mpx).focusRestorer().focusGroup(), state = channelList) {
                     items(shown, key = { it.channel.id }) { o ->
                         ChannelRow(
                             o, m,
-                            onClick = { play(o) },
+                            onClick = {
+                                if (focused?.channel?.id == o.channel.id && !previewFocused && o.channel.id == shown.firstOrNull()?.channel?.id && !initialFocusDone) play(o)
+                                else {
+                                    focused = o
+                                    if (previewOn) liveVm.playPreview(o.channel)
+                                    runCatching { previewFocus.requestFocus() }
+                                }
+                            },
                             onHold = { vm.rememberChannel(m, o.channel) },
                             modifier = Modifier
-                                .then(if (o === focusTarget) Modifier.focusRequester(firstRow) else Modifier)
-                                .onFocusChanged { if (it.isFocused) focused = o },
+                                .then(if (o.channel.id == focusTarget?.channel?.id) Modifier.focusRequester(firstRow) else Modifier),
+                            playing = focused?.channel?.id == o.channel.id,
                         )
                     }
                     if (state.list.hidden > 0) {
