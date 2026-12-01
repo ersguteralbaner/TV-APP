@@ -151,18 +151,24 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         appScope.launch {
             runCatching {
                 val settings = GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>()
-                if (settings.tmdbApiKey.first().isBlank() && settings.metadataServerUrl.first().isBlank()) {
-                    settings.setTmdbApiKey(BuildConfig.ILLYRIAN_TMDB_KEY)
+                if (settings.metadataServerUrl.first().isBlank() && BuildConfig.ILLYRIAN_TMDB_KEY.isNotBlank()) {
+                    if (settings.tmdbApiKey.first() != BuildConfig.ILLYRIAN_TMDB_KEY) {
+                        settings.setTmdbApiKey(BuildConfig.ILLYRIAN_TMDB_KEY)
+                    }
+                    if (!settings.metadataMode.first().enrich) {
+                        settings.setMetadataMode(tv.own.owntv.core.metadata.MetadataMode.PROVIDER_PLUS_TMDB)
+                    }
                 }
                 settings.applyStageDefaults()
                 val sourceDao = GlobalContext.get().get<tv.own.owntv.core.database.dao.SourceDao>()
                 val trending = GlobalContext.get().get<tv.own.owntv.core.trending.TrendingRepository>()
-                val profileId = settings.activeProfileId.first()
-                if (profileId >= 0) {
-                    kotlinx.coroutines.delay(8_000L)
-                    sourceDao.sourceIdsForProfile(profileId).forEach { id ->
-                        runCatching { trending.refresh(id) }
-                    }
+                val trendingDao = GlobalContext.get().get<tv.own.owntv.core.database.dao.TrendingDao>()
+                val profileId = settings.activeProfileId.first { it >= 0 }
+                kotlinx.coroutines.delay(8_000L)
+                sourceDao.sourceIdsForProfile(profileId).forEach { id ->
+                    runCatching {
+                        trending.refresh(id, force = trendingDao.getItems(id).isEmpty())
+                    }.onFailure { android.util.Log.w(OwnTVApp::class.java.simpleName, it) }
                 }
             }
         }
