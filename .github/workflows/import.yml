@@ -21,7 +21,9 @@ jobs:
           from pathlib import Path, PurePosixPath
           from zipfile import ZipFile
           archive = Path('ILLYRIAN_IPTV_GitHub_Import.zip')
-          if not archive.exists():
+          if Path('android/gradlew').is_file() and Path('webos/appinfo.json').is_file():
+              print('Sources already imported; preserving existing changes')
+          elif not archive.exists():
               assert Path('android/gradlew').is_file() and Path('webos/appinfo.json').is_file(), 'Missing source archive'
           else:
               with ZipFile(archive) as z:
@@ -32,13 +34,13 @@ jobs:
                       assert p.parts[0] in ('android','webos','scripts','README.md','.gitignore','.github'), p
                       if p.parts[0] == '.github':
                           assert str(p) == '.github/workflows/build.yml', p
-                  z.extractall('.')
+                  z.extractall('.', members=[i for i in z.infolist() if PurePosixPath(i.filename).parts[0] != '.github'])
               assert Path('android/gradlew').is_file()
               assert Path('webos/appinfo.json').is_file()
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android webos scripts README.md .gitignore .github/workflows/build.yml
+          git add android webos scripts README.md .gitignore
           git update-index --chmod=+x android/gradlew scripts/build-webos.sh
           if ! git diff --cached --quiet; then
             git commit -m "Import ILLYRIAN Android TV and webOS sources"
