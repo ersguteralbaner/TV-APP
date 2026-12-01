@@ -1,0 +1,2 @@
+# ILLYRIAN IPTV 2.1.5
+Separate streaming passthrough for M3U catalogue imports (including redirects), with 180-second proxy client timeout. Relative URLs resolved against final upstream URL. Provider category order uses Xtream category response order when available, otherwise first appearance. Channel order follows catalogue order; VOD sort resets once to provider order. Live favorites category filters current profile's marked live channels, including fullscreen list. Local relay and Chromium synthetic tests passed; actual provider and LG hardware untested.

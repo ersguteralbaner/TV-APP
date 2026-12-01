@@ -1,0 +1,105 @@
+package tv.own.owntv.features.update
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Text
+import org.koin.compose.koinInject
+import tv.own.owntv.R
+import androidx.compose.ui.unit.em
+import tv.own.owntv.ui.stage.StageButton
+import tv.own.owntv.ui.theme.StageColors
+import tv.own.owntv.ui.theme.mpx
+import tv.own.owntv.ui.theme.mpxSp
+import tv.own.owntv.ui.theme.stageText
+import tv.own.owntv.core.update.UpdateManager
+import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.ui.components.OwnTVSpinner
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.launch
+
+/**
+ * The in-app update dialog (used both from Settings → Check for updates and the automatic prompt).
+ * Binds to [UpdateManager]'s state machine: checking → up-to-date / available → downloading.
+ * [checkOnOpen] makes opening the dialog trigger a fresh check (the Settings path).
+ */
+@Composable
+fun UpdateDialog(onDismiss: () -> Unit, checkOnOpen: Boolean = false) {
+    tv.own.owntv.ui.stage.StagePopup(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.update_title),
+        body = stringResource(R.string.illyrian_manual_update),
+        buttons = { StageButton(stringResource(R.string.settings_close), onClick = onDismiss, height = 56.mpx, textSize = 19, tinted = true) },
+    ) { }
+
+}
+
+/**
+ * Renders the minimal release notes (from CHANGELOG_APP.md, via the GitHub release body) for the update
+ * dialog. Lightweight Markdown only — enough for our bullet-only format: `### ` section headers become
+ * bold heading lines, `- ` bullets become "• ", and inline `**bold**` spans render bold. Everything else
+ * is shown as-is. Not a full Markdown parser.
+ */
+private fun renderReleaseNotes(notes: String, headingColor: Color): AnnotatedString = buildAnnotatedString {
+    val lines = notes.replace("\r\n", "\n").trim().split("\n")
+    lines.forEachIndexed { index, raw ->
+        if (index > 0) append("\n")
+        val line = raw.trimEnd()
+        when {
+            line.startsWith("### ") ->
+                withStyle(SpanStyle(color = headingColor, fontWeight = FontWeight.Bold)) {
+                    appendInline(line.removePrefix("### ").trim())
+                }
+            line.startsWith("## ") ->
+                withStyle(SpanStyle(color = headingColor, fontWeight = FontWeight.Bold)) {
+                    appendInline(line.removePrefix("## ").trim())
+                }
+            line.startsWith("- ") -> { append("•  "); appendInline(line.removePrefix("- ")) }
+            line.startsWith("* ") -> { append("•  "); appendInline(line.removePrefix("* ")) }
+            else -> appendInline(line)
+        }
+    }
+}
+
+/** Appends [text], turning `**bold**` spans into actual bold runs (leaves other characters untouched). */
+private fun AnnotatedString.Builder.appendInline(text: String) {
+    var i = 0
+    while (i < text.length) {
+        val start = text.indexOf("**", i)
+        if (start < 0) { append(text.substring(i)); break }
+        val end = text.indexOf("**", start + 2)
+        if (end < 0) { append(text.substring(i)); break }
+        append(text.substring(i, start))
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(start + 2, end)) }
+        i = end + 2
+    }
+}

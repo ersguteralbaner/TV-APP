@@ -1,0 +1,1 @@
+Remote navigation: checkbox/radio OK toggle; native controls arrow navigation until explicit activation; range OK edit / OK or Back exit. Compact checkbox focus. Generic directional fallback reuses field geometry. Existing specialized navigation retained.

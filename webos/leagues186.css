@@ -1,0 +1,7 @@
+/* TV LeaguePicker: original 380 design-pixel sports pane, 18 px gap, 6 px row spacing. */
+.leaguePicker186{display:flex;gap:.9375vw;height:65vh;min-height:0;align-items:stretch}
+.leagueSports186,.leagueRows186{overflow-y:auto;overflow-x:hidden;padding:.45vw .5vw 1.5vw;min-height:0;box-sizing:border-box}
+.leagueSports186{flex:0 0 19.8vw}.leagueRows186{flex:1;min-width:0}
+.leaguePicker186 .leagueRow186{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;min-height:3.6vw;margin:0 0 .3125vw;padding:.65vw .95vw;border-radius:.65vw;background:rgba(255,255,255,.055);box-sizing:border-box;gap:1vw;white-space:normal}
+.leagueRow186 strong{display:block;font-size:1.04vw;font-weight:600;line-height:1.3}.leagueRow186 small{display:block;color:var(--muted,#a5adad);font-size:.76vw;margin-top:.18vw}.leagueSports186 .selected186{border-color:var(--accent);background:rgba(82,219,200,.12)}
+.leagueSwitch186{flex:0 0 2.45vw;height:1.4vw;border-radius:1vw;background:#41494b;padding:.16vw;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start}.leagueSwitch186 span{height:1.08vw;width:1.08vw;border-radius:50%;background:#c9d0ce}.on186 .leagueSwitch186{background:var(--accent,#52dbc8);justify-content:flex-end}.on186 .leagueSwitch186 span{background:#fff}

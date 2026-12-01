@@ -1,0 +1,5 @@
+{
+  "name": "tv.own.owntv.webos.community.service",
+  "version": "2.3.3",
+  "main": "service.js"
+}

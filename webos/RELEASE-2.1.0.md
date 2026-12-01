@@ -1,0 +1,5 @@
+# ILLYRIAN IPTV 2.1.0 — Smart Home & launcher metadata
+- Weekly TMDB trends (movie/week, tv/week, first 3 pages each), exact normalized title or original title and year when known, intersected with active profile catalogue. Up to 20 matches per row; no unavailable TMDB titles inserted. 6-hour in-memory cache, no per-catalogue-title requests for ranking.
+- Up to 20 newest dated movies and series by provider timestamp; existing Xtream series field may represent last_modified, not initial addition. Undated titles excluded from these rows. Separate marked movie/series favorites, existing continue-watching retained. Empty rows hidden. Same VOD card and remote navigation.
+- Launcher icon files newly named, opaque PNG, 80 and 130 pixels. Correct version 2.1.0 in control, appinfo, packageinfo, service package. Same app/service IDs and persistent storage paths. Hardware launcher cache may require restart. Do not uninstall without backup.
+- Browser tests with mock TMDB responses; real TMDB and LG launcher behavior not verified.

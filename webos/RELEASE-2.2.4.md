@@ -1,0 +1,1 @@
+Home: alternative film and series versions across playlists, grouped by normalized title and compatible year. Cooperative cached index; original source names and labels; existing playback and series selection.

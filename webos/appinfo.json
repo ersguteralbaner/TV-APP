@@ -1,0 +1,12 @@
+{
+  "id": "tv.own.owntv.webos.community",
+  "version": "2.3.3",
+  "vendor": "Community port",
+  "type": "web",
+  "main": "index.html",
+  "title": "ILLYRIAN IPTV",
+  "icon": "illyrian-icon80-v210.png",
+  "largeIcon": "illyrian-icon130-v210.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

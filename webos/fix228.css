@@ -1,0 +1,8 @@
+/* Keep the initial shell in Home mode until the first complete render. */
+body.boot228 #browse,body.boot228 #settings,body.boot228 #extras,body.boot228 footer{visibility:hidden!important}
+body.boot228 nav{visibility:hidden}
+body.boot228{background:#05080a}
+/* Focus belongs to the artwork, not the title or outer button. */
+body .poster:focus,body .vodCard184:focus{outline:none!important;box-shadow:none!important;background:transparent!important;border-color:transparent!important}
+body .poster:focus .posterArt183{box-shadow:0 0 0 .16vw var(--accent),0 0 1vw var(--accent)!important}
+body .poster:focus .posterArt183 img{box-shadow:none!important}

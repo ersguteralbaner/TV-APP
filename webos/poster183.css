@@ -1,0 +1,12 @@
+/* Explicit, width-relative image slots, independent of image loading and CSS aspect-ratio support. */
+body[data-page=movies] #items.posterGrid183,body[data-page=series] #items.posterGrid183{display:grid;grid-template-columns:repeat(var(--columns80,9),minmax(0,1fr));grid-auto-rows:max-content;align-content:start;align-items:start;gap:1vw;overflow-y:auto;overflow-x:hidden}
+body[data-page=movies] #items:not(.posterGrid183),body[data-page=series] #items:not(.posterGrid183){display:block}
+body[data-page=movies] #items.posterGrid183>.poster,body[data-page=series] #items.posterGrid183>.poster{display:block;width:100%;height:auto;min-height:0;align-self:start;appearance:none;-webkit-appearance:none}
+.posterArt183{display:block;position:relative;width:100%;height:0;padding:150% 0 0;background:#121a1e;border-radius:.65vw;overflow:hidden}
+.poster .posterArt183 img,.shelfCards .poster .posterArt183 img{position:absolute;inset:auto;top:0;left:0;display:block;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:0}
+.poster:focus .posterArt183{box-shadow:0 0 0 2px var(--accent)}
+.poster:focus .posterArt183 img{box-shadow:none}
+.shelfCards .poster{display:block;align-self:flex-start;min-width:0}
+.shelfCards .posterArt183{padding-top:56.25%}
+.mediaHead50>img{width:11.46vw;height:17.19vw;flex:0 0 11.46vw;aspect-ratio:auto;object-fit:contain}
+#items.posterGrid183>button:not(.poster){align-self:start;min-height:2.6vw}

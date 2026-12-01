@@ -1,0 +1,5 @@
+# 1.9.3 – Playlist network recovery
+
+The 1.9.0–1.9.2 source comparison shows that the importer did not change; the relay had a pre-existing lifecycle problem. It cached a one-shot Luna reply forever. Inspired by TiviBro's net.js and service.js start subscription, the relay now has a persistent Luna subscription and independent activity. Closing the QR session does not release the relay activity. A failed relay GET triggers rediscovery once, and if unavailable a direct GET is tried. HTTP provider errors (e.g. 401/403) are not retried directly; a token-protected ping distinguishes stale relay addresses from provider status codes. The proxy setting, playback selection, QR session logic, profile data and app ID are preserved.
+
+Tests: network193.cjs (real local HTTP with simulated Luna, stale helper recovery, provider error and fallback); service193.cjs (simulated webOS service activity lifecycle); existing pair, relay, playlist, buffer, sports, tune, storage and stability tests. Actual LG service lifetime, provider connectivity and SDK validation are not verified.

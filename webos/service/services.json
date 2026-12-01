@@ -1,0 +1,59 @@
+{
+  "id": "tv.own.owntv.webos.community.service",
+  "services": [
+    {
+      "name": "tv.own.owntv.webos.community.service",
+      "description": "OwnTV local playlist setup",
+      "commands": [
+        {
+          "name": "pairStart",
+          "public": true
+        },
+        {
+          "name": "pairPoll",
+          "public": true
+        },
+        {
+          "name": "pairStop",
+          "public": true
+        },
+        {
+          "name": "portal",
+          "public": true
+        },
+        {
+          "name": "relayStart",
+          "public": true
+        },
+        {
+          "name": "advancedStatus",
+          "public": true
+        },
+        {
+          "name": "advancedInstall",
+          "public": true
+        },
+        {
+          "name": "advancedOpen",
+          "public": true
+        },
+        {
+          "name": "advancedStop",
+          "public": true
+        },
+        {
+          "name": "pairSession",
+          "public": true
+        },
+        {
+          "name": "relaySession",
+          "public": true
+        },
+        {
+          "name": "storageStart",
+          "public": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# OwnTV webOS 1.8.4 RC – original VOD behavior
+Source comparison: OwnTV 5.2.2 `MoviesScreen.kt`, `SeriesScreen.kt`, `VodStage.kt`, `StageComponents.kt`, `MediaDetailsScreen.kt`; OwnTV Core `EpisodeTitles.kt`, `SettingsRepository.kt`.
+- Cinematic poster cards 196×294 design px, 26px horizontal/30px vertical spacing, crop and placeholders; explicit sizes for older webOS. Column count adapts to available width; legacy manual column setting does not govern cinematic cards.
+- OK: movie starts fullscreen (resume prompt at ≥10s by default); series opens seasons and episodes. Long OK opens options. Details is a read-only scroll screen, back restores focus.
+- Seasons sorted with specials last, episodes independently sorted, list by default with 224×126 art; optional grid 336×189. Episode titles cleaned per EpisodeTitles.kt. TMDB episode stills fall back to series backdrop/poster. Existing user profiles kept.
+- Provider poster and plot first, TMDB fills gaps. New Xtream imports carry additional provider metadata; refresh to obtain it. No provider credentials or streams included.
+- Chromium synthetic tests passed: dimensions without aspect-ratio, movie fullscreen with stubbed player, season navigation, grid/list, title cleanup, Back, late episode response, read-only details. Actual webOS hardware and live API/playback not tested. Existing player engine unchanged.
+- Not a full 1:1 port: separate VOD layout, full lazy/paged catalog behavior, original metadata caching/matching and title art, all context actions, watched-state tracking, per-series ordering and exact fonts/animations remain incomplete. Existing TMDB key/worker required. Episode catalog currently Xtream-based.

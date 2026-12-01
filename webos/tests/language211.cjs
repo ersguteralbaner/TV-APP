@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const normalize=fs.readFileSync('sportmedia.js','utf8').split('\n').find(l=>l.startsWith('function normalizeTitle195('));
+const c={homeStage:null,page:'settings',Date,console};vm.createContext(c);vm.runInContext(normalize+'\n'+fs.readFileSync('home210.js','utf8'),c);
+vm.runInContext(`const t=Date.now()/1000;const mk=(name,group='A',type='movies',added=t)=>({name,group,type,added});const items=[mk('[FR] Jigsaw (2017)','DE Netflix'),mk('[EN] Jigsaw (2017)'),mk('[MULTI] Jigsaw (2017)'),mk('|DE| Jigsaw (2017)','A','movies',t-100),mk('[DE] Jigsaw (2001)'),mk('[IT] Other'),mk('Unknown'),mk('Dark','DE NETFLIX','series'),mk('[EN] Dark','A','series'),mk('[TR] Foreign','A','series'),mk('[MULTI] Another'),mk('[EN] English only')];const trends=[{id:1,title:'Jigsaw',release_date:'2017-01-01'},{id:2,title:'Other'},{id:3,title:'Unknown'},{id:4,title:'Another'},{id:5,title:'English only'}];`,c);
+const val=e=>JSON.parse(JSON.stringify(vm.runInContext(e,c)));
+assert.deepEqual(val('items.map(homeLanguage211)'),[-1,1,2,3,3,-1,0,3,1,-1,2,1]);
+assert.deepEqual(val('matchTrends210(items,trends,"movies").map(x=>x.name)'),['|DE| Jigsaw (2017)','[MULTI] Another','[EN] English only']);
+assert.deepEqual(val('matchTrends210(items.slice(0,3),trends,"movies").map(x=>x.name)'),['[MULTI] Jigsaw (2017)']);
+assert.deepEqual(val('matchTrends210(items,[{id:6,name:"Dark"}],"series").map(x=>x.name)'),['Dark']);
+assert.deepEqual(val('recentAdded210(items,"movies").map(x=>x.name)'),['|DE| Jigsaw (2017)','[DE] Jigsaw (2001)','[MULTI] Another','[EN] English only']);
+assert.equal(val('homeLanguage211(mk("[4K] [DE] Test"))'),3);
+assert.equal(val('titleKey210("GERMAN | Test (2020)")'),'test');
+assert.equal(val('homeLanguage211(mk("Test [FR]","DE Filme"))'),-1);
+assert.equal(val('matchTrends210([mk("[DE] Jigsaw"),mk("[EN] Jigsaw (2017)")],trends,"movies")[0].name'),'[DE] Jigsaw');
+console.log('Language preference: DE > MULTI > EN, unsupported/unknown excluded, explicit tags beat category, year separation, recent deduplication passed');

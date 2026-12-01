@@ -1,0 +1,4 @@
+# 1.9.4 – Remote field navigation
+Based on 1.9.3. Text fields are focusable but read-only with inputmode=none until OK or pointer click. OK activates editing; OK, Back or vertical navigation ends it. Horizontal arrows edit the caret only during active editing. In navigation mode all four arrows move focus. Single-selection dropdowns open an app-local, remote-navigable list on OK, commit only on explicit selection and cancel on Back. Existing native range, checkbox, file and date controls are unchanged. Top row of virtual media grids and live lists can navigate back to the toolbar. Locked required fields are checked on form submission. No changes to network service implementation, sport or media engines.
+
+Chromium: tests/fields194.py and tests/navigation190.py passed. LG virtual keyboard, remote key routing and install need real-device testing. Custom dropdown is a technical webOS adaptation, not a pixel-identical Android component.

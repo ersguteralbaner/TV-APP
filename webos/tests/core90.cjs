@@ -1,0 +1,4 @@
+const assert=require('node:assert/strict');const {windowFor,current}=require('../perf-core90.js');const {parseM3U}=require('../core.js');
+const n=100000,row=84;assert.deepEqual(windowFor(n,0,700,row,6),{first:0,last:15});let w=windowFor(n,n*row-700,700,row,6);assert.equal(w.last,n);assert.ok(w.last-w.first<25);assert.equal(windowFor(0,0,700,row).last,0);
+let p=[{start:0,end:10},{start:10,end:20},{start:30,end:40}];for(let t of [-1,0,9,10,19,20,30,39,40])assert.equal(current(p,t),p.find(x=>x.start<=t&&x.end>t));let o=[{start:0,end:40},{start:10,end:20}];assert.equal(current(o,15),o[0]);
+let text='#EXTM3U\n'+Array.from({length:n},(_,i)=>`#EXTINF:-1 tvg-id="${i}" group-title="Test",Sender ${i}\nhttps://example.invalid/${i}.m3u8`).join('\n');let r=parseM3U(text);assert.equal(r.items.length,n);assert.equal(r.items[n-1].name,'Sender 99999');console.log('M3U 100,000 rows, EPG lookup, virtual window: passed');

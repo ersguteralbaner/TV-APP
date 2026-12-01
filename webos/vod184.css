@@ -1,0 +1,78 @@
+/* OwnTV cinematic: 196×294 posters, 26 horizontal / 30 vertical gap at 1920;
+   explicit height avoids webOS Grid/aspect-ratio regressions. */
+body[data-page=movies] #items.posterGrid183,body[data-page=series] #items.posterGrid183{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:0;padding:0;overflow-y:auto;overflow-x:hidden}
+body[data-page=movies] #items.posterGrid183>.vodCard184,body[data-page=series] #items.posterGrid183>.vodCard184{display:block;flex:0 0 10.208333vw;width:10.208333vw;height:auto;margin:0 1.354167vw 1.5625vw 0;padding:0;border:0;border-radius:0;overflow:visible;background:transparent;outline:none}
+.vodCard184 .posterArt183{height:15.3125vw;padding:0;border-radius:1vw;box-shadow:0 .52vw 1.35vw rgba(0,0,0,.45)}
+.vodCard184 .posterArt183 img,.episodeArt184 img{object-fit:cover!important;position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+.vodCard184 strong{margin-top:.625vw;font-size:.885417vw;color:var(--muted);font-weight:600;line-height:1.3}
+.vodCard184:focus strong{color:var(--text);font-weight:700}.vodCard184:focus .posterArt183,.episodeCard184:focus .episodeArt184{box-shadow:0 0 0 .16vw var(--accent),0 0 1vw var(--accent)}
+.artPlaceholder184{position:absolute;left:50%;top:50%;width:2.5vw;height:2.5vw;transform:translate(-50%,-50%);color:var(--dim)}
+.rating184,.episodeNum184{position:absolute;top:.42vw;left:.42vw;padding:.22vw .48vw;background:rgba(8,12,14,.92);color:white;border-radius:.47vw;font-size:.78vw}
+.progress184{position:absolute;bottom:0;left:0;width:100%;height:.3125vw;background:rgba(0,0,0,.55)}.progress184 i{display:block;height:100%;background:var(--accent)}
+#sort184,#category184,#episodeTabs184{display:none}
+body[data-page=movies]:not(.episodes184) #sort184,body[data-page=series]:not(.episodes184) #sort184,body[data-page=movies]:not(.episodes184) #category184,body[data-page=series]:not(.episodes184) #category184{display:block}
+body[data-page=movies] #groups,body[data-page=series] #groups,body[data-page=movies] #providers,body[data-page=series] #providers{display:none}
+body[data-page=movies] .tools input,body[data-page=series] .tools input{width:22.9167vw}
+body[data-page=movies] #hero p,body[data-page=series] #hero p{-webkit-line-clamp:2;max-width:44.79vw;font-size:1.015625vw}
+body[data-page=movies] #hero .heroCopy,body[data-page=series] #hero .heroCopy{width:52.083vw}
+body[data-page=movies] #hero h2,body[data-page=series] #hero h2{font-size:4.79vw;max-height:8.85vw;line-height:.98}
+body.episodes184 #browse .tools{display:none}body.episodes184 #episodeTabs184{display:flex;flex:0 0 3.125vw;align-items:center;gap:1.04vw;overflow:auto;margin-bottom:1.25vw}
+body.episodes184 #left{display:flex;flex-direction:column;min-height:0}body.episodes184 #items{flex:1;min-height:0;height:auto;display:block;padding:.2vw .2vw 1vw}
+#episodeTabs184 button{white-space:nowrap;flex-shrink:0}#episodeTabs184 .active184{border-bottom:.16vw solid var(--accent);color:var(--accent)}.spacer184{flex:1}
+body.episodes184 #hero{flex-basis:36vh}body.episodes184 #hero h2{font-size:3.8vw}body.episodes184 #hero .heroCopy>div{margin-top:1.35vw}
+.episodeCard184{display:flex;align-items:center;gap:1.04vw;text-align:left;width:100%;height:7.1875vw;padding:.3125vw;margin:0 0 .625vw;background:transparent;border:0}.episodeArt184{display:block;position:relative;flex:0 0 11.6667vw;width:11.6667vw;height:6.5625vw;border-radius:.75vw;overflow:hidden;background:#121a1e}.episodeText184{display:block;min-width:0}.episodeText184 strong,.episodeText184 small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.episodeText184 small{color:var(--muted);margin-top:.3vw}
+body.episodes184 #items.epGrid184{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start}.epGrid184 .episodeCard184{display:block;width:17.5vw;flex:0 0 17.5vw;height:auto;margin:0 1.354167vw 1.71875vw 0;padding:0}.epGrid184 .episodeArt184{width:17.5vw;height:9.84375vw}.epGrid184 .episodeText184{margin-top:.625vw}
+#detail50.vodDetails184{padding:15.625vw 6.25vw 4.1667vw;background-color:#070b0e;background-position:center top;background-size:100% auto;background-repeat:no-repeat;outline:none}
+.vodDetails184 .detailTop50{display:none}.vodDetails184 .detailContent50{padding:0}.mediaHead184{display:flex;align-items:flex-end;gap:1.875vw}.detailPoster184{position:relative;display:block;width:11.4583vw;height:17.1875vw;flex:0 0 11.4583vw;overflow:hidden;border-radius:1.04167vw;background:#182227}.detailPoster184 img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.mediaHead184 h1{font-size:3.333vw;line-height:1.1;margin:.3vw 0 .625vw}.mediaHead184 p{font-size:1.1458vw;font-weight:600}.tags184{display:flex;flex-wrap:wrap;gap:.52vw;margin-top:.833vw}.tags184 span{padding:.3vw .6vw;background:#ffffff12;border-radius:.4vw}.media184 h2{text-transform:uppercase;font-size:.78125vw;letter-spacing:.13em;color:var(--dim);margin:2.2917vw 0 .729vw}.media184>div>p{font-size:1.09375vw;line-height:1.55;max-width:67.7083vw}.cast184{display:flex;flex-wrap:wrap;gap:1.25vw 1.4583vw}.cast184>div{width:6.875vw;text-align:center}.castPhoto184{display:flex;align-items:center;justify-content:center;position:relative;margin:0 auto .42vw;width:5.8333vw;height:5.8333vw;border-radius:50%;overflow:hidden;background:#ffffff0f;color:var(--muted);font-size:1.354vw}.castPhoto184 img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.cast184 strong,.cast184 small{display:block;font-size:.83vw}.cast184 small{color:var(--muted)}.detailHint184{display:block;margin-top:2.0833vw;color:var(--dim);font-size:.833vw}
+/* OwnTV cinematic full-size backdrop (1400×720) and cast (64 px / six names). */
+#vodBackdrop195{display:none;position:fixed;right:0;top:0;width:72.916667vw;height:37.5vw;overflow:hidden;pointer-events:none;z-index:0}
+body[data-page=movies]:not(.fullscreen):not(.noHero80) #vodBackdrop195,body[data-page=series]:not(.fullscreen):not(.noHero80) #vodBackdrop195{display:block}
+#vodBackdrop195 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:30% 40%;opacity:0;transition:opacity 420ms ease}
+body[data-page=series] #vodBackdrop195 img{object-position:100% 40%}
+#vodBackdrop195 img.visible195{opacity:1}
+#vodBackdrop195:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,8,10,.98) 0%,rgba(5,8,10,.38) 34%,rgba(5,8,10,0) 64%),linear-gradient(0deg,#05080a 0%,rgba(5,8,10,.9) 4%,rgba(5,8,10,0) 42%)}
+body[data-page=movies] #hero,body[data-page=series] #hero{background-image:none!important}
+#hero .heroTitleArt195{display:block;max-width:100%;width:auto;height:auto;max-height:8.854167vw;object-fit:contain;object-position:left bottom}
+#hero .heroCast195{display:flex;gap:1.041667vw;margin-top:.7vw;align-items:flex-start}
+#hero .heroCast195>div{flex:0 0 4.375vw;min-width:0;text-align:center;font-size:.755208vw;line-height:1.25;color:var(--muted)}
+#hero .heroPhoto195{display:flex;position:relative;align-items:center;justify-content:center;width:3.333333vw;height:3.333333vw;margin:0 auto .416667vw;border-radius:50%;overflow:hidden;border:2px solid #ffffff24;background:linear-gradient(135deg,#cfe9e3,#9fb8ff);color:#0b1512;font-size:1.145833vw;font-weight:800}
+#hero .heroPhoto195 img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+#hero .heroCast195>div>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#hero .heroTrailer195{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.2vw;min-width:11.2vw;max-width:11.2vw;height:5.15vw;margin-left:.4vw;padding:.78vw 1vw;border:.12vw solid rgba(114,245,234,.45);border-radius:1vw;background:linear-gradient(135deg,rgba(43,78,78,.92),rgba(11,26,33,.96));box-shadow:0 .4vw 1vw rgba(0,0,0,.28);text-align:left;color:var(--text)}
+#hero .heroTrailer195:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 .16vw var(--accent),0 .4vw 1vw rgba(0,0,0,.28)}
+#hero .heroTrailer195 strong{display:block;font-size:1.02vw;line-height:1.1;color:#fff}
+#hero .heroTrailer195 small{display:block;font-size:.77vw;line-height:1.2;color:var(--muted)}
+#hero .heroTrailerIcon195{display:inline-flex;align-items:center;justify-content:center;width:1.8vw;height:1.8vw;border-radius:999px;background:#72f5ea;color:#071114;font-size:.95vw;font-weight:800}
+body.episodes184 #hero .heroCast195{margin-top:.3vw}
+#trailer195{position:fixed;inset:0;background:black;z-index:5000;color:#fff}
+#trailer195 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.trailerHud195{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+.trailerHud195 header{height:auto;display:block;padding:2vw 3vw;background:linear-gradient(#000c,transparent)}.trailerHud195 h2{margin:.5vw 0;font-size:2vw}.trailerBottom195{padding:3vw;background:linear-gradient(transparent,#000e);pointer-events:auto}.trailerBottom195 button{margin-right:.5vw}.trailerBottom195 small{display:block;margin-top:1vw;color:#bbb}
+
+/* Home uses the same cinematic VOD components and 196×294 art as the browse grid. */
+body[data-page=home] #hero{flex:0 0 var(--movie-hero80,40vh)}
+body[data-page=home].homeVod198 #hero{background-image:none!important}
+body[data-page=home].homeVod198 #hero .heroCopy{width:52.083vw}
+body[data-page=home].homeVod198 #hero h2{font-size:4.79vw;max-height:8.85vw;line-height:.98}
+body[data-page=home].homeVod198 #hero p{-webkit-line-clamp:2;max-width:44.79vw;font-size:1.015625vw}
+body[data-page=home].homeVod198:not(.fullscreen) #vodBackdrop195{display:block}
+body[data-page=home] #items,body[data-page=home] .shelfCards{scrollbar-width:none;-ms-overflow-style:none}
+body[data-page=home] #items::-webkit-scrollbar,body[data-page=home] .shelfCards::-webkit-scrollbar{display:none;width:0;height:0}
+body[data-page=home] .shelfCards{overflow-x:auto;overflow-y:hidden;gap:0;padding:.3vw .3vw .5vw;scroll-behavior:auto}
+body[data-page=home] .shelfCards .vodCard184{display:block;flex:0 0 10.208333vw;width:10.208333vw;height:auto;margin:0 1.354167vw 0 0;padding:0;border:0;border-radius:0;background:transparent;overflow:visible}
+body[data-page=home] .shelfCards .vodCard184 .posterArt183{height:15.3125vw;padding:0}
+body[data-page=home] .shelfCards .vodCard184 .posterArt183 img{object-fit:cover!important}
+body[data-page=home] .shelfCards .poster:not(.vodCard184){margin-right:1vw}
+
+/* Keep our controls outside the official YouTube player instead of covering it. */
+#trailer195.localYoutube198 iframe{top:0;bottom:0;height:100%;pointer-events:auto}
+#trailer195.localYoutube198:not(.hudHidden198) iframe{height:calc(100% - 8vw)}
+#trailer195.localYoutube198 .trailerHud195{top:auto;bottom:0;display:block;background:#080d11}
+#trailer195.localYoutube198 .trailerHud195[hidden]{display:none}
+#trailer195.localYoutube198 .trailerHud195 header{display:none}
+#trailer195.localYoutube198 .trailerBottom195{padding:1vw 3vw;background:none;height:8vw;box-sizing:border-box}
+
+body[data-page=home].homeSeries198 #hero{flex-basis:var(--series-hero80,40vh)}
+body[data-page=home].homeSeries198 #vodBackdrop195 img{object-position:100% 40%}
+
+#hero .heroVersions224{min-width:7vw;max-width:7vw;margin-left:0} .versionChoice224>span:nth-child(2){flex:1;min-width:0;text-align:left} .versionChoice224 small{display:block;color:var(--muted);font-size:.8em} .versionChoice224 .playlistBadge223{margin-left:auto;flex-shrink:0}

@@ -1,0 +1,37 @@
+/* Explicit lazy layout: compatible with older webOS Chromium, no aspect-ratio dependency. */
+body #items.lazy190{display:block!important;position:relative;overflow-y:auto;overflow-x:hidden;scroll-behavior:auto!important;min-height:0}
+.lazySpacer190{position:relative;width:100%;min-height:1px}
+#items.lazy190 .vodCard184,#items.lazy190 .episodeCard184{position:absolute;margin:0;box-sizing:border-box}
+#items.lazy190 .vodCard184{width:10.208333vw;height:17vw;display:block;padding:0;border:0;border-radius:0;background:transparent;overflow:visible}
+#items.lazy190 .vodCard184 strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#items.lazy190.epGrid184 .episodeCard184{width:17.5vw;height:12vw;display:block}
+#items.lazy190:not(.epGrid184) .episodeCard184{width:100%;height:7.1875vw}
+/* ChannelListOverlay.kt / LiveStage.kt: design coordinates at 1920 × 1080. */
+#hud60.quickOpen196{background:none;padding:0;pointer-events:none}
+#hud60.quickOpen196> :not(.quickDrawer196){visibility:hidden;pointer-events:none}
+#hud60 .quickDrawer196{pointer-events:auto;position:fixed;top:2.037vh;bottom:2.037vh;right:auto;left:1.042vw;width:37.5vw;max-height:none;max-width:none;display:flex;flex-direction:column;padding:2.407vh .833vw;background:var(--glass80,#111b23);border-radius:1.56vw;overflow:hidden;font-family:inherit;color:var(--text);font-size:1vw;--font-scale80:1}
+#hud60 .quickDrawer196.quickRight196{left:auto;right:1.042vw;width:39.583vw}
+#hud60 .quickDrawer196 h2{display:flex;align-items:center;margin:0 .729vw;font-size:1.354vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.6vw}
+.quickCount196{font-size:.938vw;font-weight:400;color:var(--muted);margin-left:.5vw;flex:none}.quickLive196{font-size:.885vw;font-weight:400;color:var(--muted);margin-left:auto;padding-left:.5vw;flex:none}
+.quickSub196{font-size:.833vw;color:var(--dim);margin:.35vw .729vw .625vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quickRows190{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:.208vw;gap:.104vw}
+#hud60 .quickRows190 .quickRow196{flex:0 0 4.375vw;height:4.375vw;min-height:0;display:flex;align-items:center;gap:.938vw;width:100%;margin:0;padding:.35vw .729vw;text-align:left;background:transparent;border-radius:.833vw;border:1px solid transparent;overflow:hidden;position:relative}
+#hud60 .quickRows190 .quickRow196:focus{outline:2px solid var(--accent);outline-offset:-2px;background:rgba(var(--accent-rgb),.14)}
+.quickPlaying196:before{content:'';position:absolute;left:0;top:22%;bottom:22%;width:.208vw;border-radius:.104vw;background:var(--accent)}
+.quickNum196{flex:0 0 2.604vw;text-align:right;font-size:1.042vw;color:var(--dim);overflow:hidden}
+.quickLogo196{width:3.958vw;height:2.813vw;flex:none;position:relative;border-radius:.625vw;background:rgba(var(--ink80),.05);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--dim)}
+.quickLogo196 svg{width:1.4vw;height:1.4vw}.quickLogo196 img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}.quickLogo196 img.loaded196{opacity:1}
+.quickInfo196{min-width:0;flex:1;display:block}.quickInfo196 strong,.quickInfo196 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.quickInfo196 strong{font-size:1.146vw;font-weight:700;color:var(--text)}.quickInfo196 small{font-size:.885vw;color:var(--muted);margin-top:.104vw}.quickInfo196 progress{display:block;width:15.625vw;max-width:100%;height:.208vw;margin-top:.416vw;accent-color:var(--accent)}
+.quickFav196{color:var(--accent);font-size:1.146vw}.quickHints196{font-size:.833vw;color:var(--muted);margin:.729vw .729vw 0;white-space:nowrap;flex:none}
+
+/* Channel-change OSD: informational only; separate from 3-second player HUD. */
+#zapCard213{position:absolute;top:2.9167vw;left:2.9167vw;z-index:24;display:flex;align-items:center;gap:1.25vw;padding:1.4583vw;width:35.4167vw;max-width:90vw;border-radius:1.4583vw;background:rgba(0,0,0,.55);color:#fff;pointer-events:none;line-height:1.25;text-shadow:0 1px 3px #0006}
+#zapCard213.zapGuide213{width:43.75vw}
+body:not(.fullscreen) #zapCard213{display:none}
+.zapLogo213{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 4.5833vw;height:4.5833vw;border-radius:1.0417vw;overflow:hidden;background:#004f46;color:#6ff8e4;font-size:1.1458vw;font-weight:700}
+.zapLogo213 img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#004f46}
+.zapInfo213{flex:1;min-width:0}.zapTitle213,.zapNumber213,.zapLabel213,.zapProgramme213,.zapTime213{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zapTitle213{font-size:1.3021vw;font-weight:500}.zapNumber213,.zapTime213{font-size:1.0417vw;color:rgba(255,255,255,.55)}
+.zapSlot213{margin-top:.8333vw}.zapLabel213{font-size:1.0417vw;font-weight:700;letter-spacing:.0625vw;color:rgba(255,255,255,.55)}.zapNow213 .zapLabel213{color:var(--accent)}
+.zapProgramme213{font-size:1.1458vw;font-weight:700;color:rgba(255,255,255,.78)}.zapNow213 .zapProgramme213{font-size:1.3021vw;font-weight:400;color:#fff}
+.zapProgress213{height:.2083vw;margin-top:.5208vw;border-radius:.1042vw;background:#ffffff2e;overflow:hidden}.zapProgress213>div{height:100%;background:var(--accent)}

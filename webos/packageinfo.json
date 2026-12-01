@@ -1,0 +1,9 @@
+{
+  "id": "tv.own.owntv.webos.community",
+  "version": "2.3.3",
+  "app": "tv.own.owntv.webos.community",
+  "services": [
+    "tv.own.owntv.webos.community.service"
+  ],
+  "vendor": "Community port"
+}

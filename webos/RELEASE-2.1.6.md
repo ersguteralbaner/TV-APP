@@ -1,0 +1,2 @@
+# ILLYRIAN IPTV 2.1.6
+Profile-local live/movie/series category rename, hide/restore, interactive move with OK commit and Back cancellation. Provider identifiers and catalogue records unchanged. Native scrollbars hidden, floating vertical position marker in primary lists and modal sheets. Chromium synthetic catalogue test: long OK, reorder, cancellation, hide/restore for all three media types. LG hardware and persistence across actual updates not verified.
