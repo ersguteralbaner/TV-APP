@@ -128,8 +128,8 @@ jobs:
               ('BALANCED_TARGET = 5', 'BALANCED_TARGET = 20'),
               ('MAX_PAGES = 2', 'MAX_PAGES = 3'),
               ('val seriesTarget = if (movieResult.selections.size >= BALANCED_TARGET) {\n            BALANCED_TARGET\n        } else {\n            TrendingMatcher.MAX_TOTAL - movieResult.selections.size\n        }', 'val seriesTarget = BALANCED_TARGET'),
-              ('if (\n            enabled.movies &&', 'while (\n            enabled.movies &&'),
-              ('if (\n            enabled.series &&', 'while (\n            enabled.series &&'),
+              ('if (\n            enabled.movies &&', 'while (\n            useNetwork && enabled.movies &&'),
+              ('if (\n            enabled.series &&', 'while (\n            useNetwork && enabled.series &&'),
               ('movieResult = matchMovies(movieCandidates)\n            }', 'movieResult = matchMovies(movieCandidates)\n            } else break'),
               ('seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            }', 'seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            } else break'),
           ])
@@ -208,7 +208,7 @@ jobs:
           PY
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
-        # Rebuild 2.3.8 with twenty recommendations per media type.
+        # Rebuild 2.3.8 with webOS-style lazy metadata and bounded weekly feed.
         working-directory: android
         run: bash ./gradlew :app:assembleStandardDebug --stacktrace
       - uses: actions/upload-artifact@v4
