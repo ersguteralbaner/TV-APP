@@ -66,7 +66,17 @@ jobs:
       - name: Install Android API 37
         run: |
           sdkmanager --version
-          sdkmanager --install 'platforms;android-37'
+          sdkmanager --list --channel=3 > /tmp/sdk-packages.txt
+          grep -E 'platforms;android-37|build-tools;37' /tmp/sdk-packages.txt || true
+          if grep -Eq '^[[:space:]]*platforms;android-37[[:space:]]*\|' /tmp/sdk-packages.txt; then
+            sdkmanager --install --channel=3 'platforms;android-37'
+          elif grep -Eq '^[[:space:]]*platforms;android-37\.0[[:space:]]*\|' /tmp/sdk-packages.txt; then
+            sdkmanager --install --channel=3 'platforms;android-37.0'
+          else
+            echo 'API 37 SDK package unavailable in all channels; trying API 36 for this debug build'
+            sdkmanager --install 'platforms;android-36'
+            sed -i 's/version = release(37)/version = release(36)/g' android/app/build.gradle.kts android/baselineprofile/build.gradle.kts
+          fi
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
         working-directory: android
