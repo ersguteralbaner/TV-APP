@@ -191,7 +191,7 @@ jobs:
           PY
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
-        # Rebuild 2.3.8 with original ten-item recommendation contract.
+        # Rebuild 2.3.8 with twenty recommendations per media type.
         working-directory: android
         run: bash ./gradlew :app:assembleStandardDebug --stacktrace
       - uses: actions/upload-artifact@v4
