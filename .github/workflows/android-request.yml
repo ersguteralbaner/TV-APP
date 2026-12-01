@@ -168,6 +168,7 @@ jobs:
           PY
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android TV debug APK
+        # Rebuild 2.3.8 with consistent recommendation snapshot limits.
         working-directory: android
         run: bash ./gradlew :app:assembleStandardDebug --stacktrace
       - uses: actions/upload-artifact@v4
