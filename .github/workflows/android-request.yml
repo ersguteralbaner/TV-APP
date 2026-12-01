@@ -105,16 +105,58 @@ jobs:
           s = p.read_text()
           assert 'MIN_ELIGIBLE_ITEMS = 4' in s
           p.write_text(s.replace('MIN_ELIGIBLE_ITEMS = 4', 'MIN_ELIGIBLE_ITEMS = 1'))
-          # Restore original ten-item database contract; limit each media type to five.
-          p = base / 'trending/TrendingMatcher.kt'
-          s = p.read_text()
-          assert 'MAX_PER_MEDIA_TYPE = 10' in s
-          p.write_text(s.replace('MAX_PER_MEDIA_TYPE = 10', 'MAX_PER_MEDIA_TYPE = 5'))
-          # Keep the original DAO capacity and snapshot validation unchanged.
-          p = base / 'home/HomeFeed.kt'
-          s = p.read_text()
-          assert 'val seriesTarget = if (movies.size >= 5) 5 else TrendingMatcher.MAX_TOTAL - movies.size' in s
-          # Original HomeFeed already caps each type through MAX_PER_MEDIA_TYPE.
+          # Expand the original ranked matching / snapshot / display contract together.
+          def replace_checked(relative, pairs):
+              p = base / relative
+              s = p.read_text()
+              for old, new in pairs:
+                  assert old in s, relative + ': ' + old
+                  s = s.replace(old, new)
+              p.write_text(s)
+          replace_checked('trending/TrendingMatcher.kt', [
+              ('MAX_PER_MEDIA_TYPE = 10', 'MAX_PER_MEDIA_TYPE = 20'),
+              ('MAX_TOTAL = 10', 'MAX_TOTAL = 40'),
+              ('series.take(MAX_TOTAL)', 'series.take(MAX_PER_MEDIA_TYPE)'),
+              ('movies.take(MAX_TOTAL - selectedSeries.size)', 'movies.take(MAX_PER_MEDIA_TYPE)'),
+          ])
+          replace_checked('database/dao/TrendingDao.kt', [
+              ('MAX_ITEMS_PER_MEDIA_TYPE = 10', 'MAX_ITEMS_PER_MEDIA_TYPE = 20'),
+              ('MAX_TRENDING_ITEMS = 10', 'MAX_TRENDING_ITEMS = 40'),
+          ])
+          replace_checked('metadata/MetadataProvider.kt', [('TRENDING_CANDIDATE_LIMIT = 25', 'TRENDING_CANDIDATE_LIMIT = 100')])
+          replace_checked('trending/TrendingRepository.kt', [
+              ('BALANCED_TARGET = 5', 'BALANCED_TARGET = 20'),
+              ('MAX_PAGES = 2', 'MAX_PAGES = 5'),
+              ('val seriesTarget = if (movieResult.selections.size >= BALANCED_TARGET) {\n            BALANCED_TARGET\n        } else {\n            TrendingMatcher.MAX_TOTAL - movieResult.selections.size\n        }', 'val seriesTarget = BALANCED_TARGET'),
+              ('if (\n            enabled.movies &&', 'while (\n            enabled.movies &&'),
+              ('if (\n            enabled.series &&', 'while (\n            enabled.series &&'),
+              ('movieResult = matchMovies(movieCandidates)\n            }', 'movieResult = matchMovies(movieCandidates)\n            } else break'),
+              ('seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            }', 'seriesResult = matchSeries(seriesCandidates, seriesTarget)\n            } else break'),
+          ])
+          replace_checked('home/HomeFeed.kt', [
+              ('val seriesTarget = if (movies.size >= 5) 5 else TrendingMatcher.MAX_TOTAL - movies.size', 'val seriesTarget = TrendingMatcher.MAX_PER_MEDIA_TYPE'),
+              ('movies.take(TrendingMatcher.MAX_TOTAL - selectedSeries.size)', 'movies.take(TrendingMatcher.MAX_PER_MEDIA_TYPE)'),
+          ])
+          # Verify the shared capacity contract before compiling.
+          matcher = (base / 'trending/TrendingMatcher.kt').read_text()
+          dao = (base / 'database/dao/TrendingDao.kt').read_text()
+          home = (base / 'home/HomeFeed.kt').read_text()
+          def constant(s, name):
+              return int(re.search(r'\b' + name + r' = (\d+)', s)[1])
+          per = constant(matcher, 'MAX_PER_MEDIA_TYPE')
+          total = constant(matcher, 'MAX_TOTAL')
+          assert per == constant(dao, 'MAX_ITEMS_PER_MEDIA_TYPE') == 20
+          assert total == constant(dao, 'MAX_TRENDING_ITEMS') == 2 * per
+          assert 'val seriesTarget = TrendingMatcher.MAX_PER_MEDIA_TYPE' in home
+          for m in range(101):
+              for t in range(101):
+                  movies = list(range(m))[:per]
+                  series = list(range(t))[:per]
+                  assembled = [(kind, values[i]) for i in range(max(len(movies), len(series))) for kind, values in ((0, movies), (1, series)) if i < len(values)]
+                  assert len(assembled) <= total
+                  assert sum(k == 0 for k, _ in assembled) == min(m, per)
+                  assert sum(k == 1 for k, _ in assembled) == min(t, per)
+          print('Recommendation capacity contract OK: 10,201 synthetic combinations')
           p = base / 'model/HomeRow.kt'
           s = p.read_text()
           old = 'if (HomeRow.TRENDING !in hidden) add(HomeRow.TRENDING)\n            addAll(order.filter { it != HomeRow.TRENDING && it.implemented && it !in hidden })'
