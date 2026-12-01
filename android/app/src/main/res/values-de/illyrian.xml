@@ -1,1 +1,4 @@
-<resources><string name="illyrian_manual_update">Updates über die ILLYRIAN IPTV APK installieren.</string></resources>
+<resources><string name="illyrian_manual_update">Updates über die ILLYRIAN IPTV APK installieren.</string><string name="illyrian_week_movies">Beliebte Filme · diese Woche</string>
+<string name="illyrian_week_series">Beliebte Serien · diese Woche</string>
+<string name="illyrian_new_movies">Neu hinzugefügte Filme</string>
+<string name="illyrian_new_series">Neu hinzugefügte Serien</string></resources>
