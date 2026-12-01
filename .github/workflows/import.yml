@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/import.yml']
+    paths: ['.github/workflows/import.yml', 'android/**', 'webos/**', 'scripts/**']
 permissions:
   contents: read
 jobs:
