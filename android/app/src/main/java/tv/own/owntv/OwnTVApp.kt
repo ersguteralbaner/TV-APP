@@ -152,7 +152,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             runCatching {
                 val settings = GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>()
                 if (settings.tmdbApiKey.first().isBlank() && settings.metadataServerUrl.first().isBlank()) {
-                    settings.setTmdbApiKey("e3a1e17e244549e2cae62b80b6d88315")
+                    settings.setTmdbApiKey(BuildConfig.ILLYRIAN_TMDB_KEY)
                 }
                 settings.applyStageDefaults()
             }
