@@ -67,18 +67,7 @@ fun BrandMark(icon: AppIcon, size: Dp, modifier: Modifier = Modifier, followAcce
  */
 @Composable
 fun PixelMark(modifier: Modifier = Modifier, triangle: Color = stageAccent.accent) {
-    Canvas(modifier) {
-        val u = size.minDimension / 100f
-        CorePixelMark.dots.forEach { d ->
-            val color = when (d.kind) {
-                CorePixelMark.Kind.BODY -> PixelBody
-                CorePixelMark.Kind.TRIANGLE -> triangle
-                CorePixelMark.Kind.SIDE -> PixelSide
-            }
-            drawCircle(color, CorePixelMark.DOT_RADIUS * u, Offset(d.x * u, d.y * u))
-        }
-        drawCircle(PixelPower, CorePixelMark.POWER_RADIUS * u, Offset(CorePixelMark.POWER_X * u, CorePixelMark.POWER_Y * u))
-    }
+    Image(painterResource(R.drawable.illyrian_icon), contentDescription = null, modifier = modifier)
 }
 
 private val PixelBody = Color(CorePixelMark.BODY)
