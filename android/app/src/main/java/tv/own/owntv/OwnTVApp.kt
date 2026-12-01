@@ -13,6 +13,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okio.Path.Companion.toOkioPath
@@ -149,7 +150,11 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // on at 50%, the Stage background; Movies & Series keep an update's layout.
         appScope.launch {
             runCatching {
-                GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>().applyStageDefaults()
+                val settings = GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>()
+                if (settings.tmdbApiKey.first().isBlank() && settings.metadataServerUrl.first().isBlank()) {
+                    settings.setTmdbApiKey("e3a1e17e244549e2cae62b80b6d88315")
+                }
+                settings.applyStageDefaults()
             }
         }
         // Sports: core decides from Auto rebuild whether the stored board is due ("on every app start",
