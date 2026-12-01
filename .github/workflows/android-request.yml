@@ -60,6 +60,12 @@ jobs:
           s = s.replace(old, '<img width="40" height="40" alt="" src="data:image/png;base64,' + logo + '"/>')
           p.write_text(s)
           import re
+          # Update only the reviewed technical HTML literal in the existing inventory.
+          manifest = Path('android-core/tools/i18n/safe_literals.txt')
+          inventory = manifest.read_text()
+          replacement = '<img width="40" height="40" alt="" src="data:image/png;base64,' + logo + '"/>'
+          assert inventory.count(old) == 1, 'Expected one reviewed HTML template'
+          manifest.write_text(inventory.replace(old, replacement))
           for p in (root / 'res').glob('values*/**/*.xml'):
               s = p.read_text()
               updated = re.sub(r'(<string\s+name="app_name"[^>]*>)[^<]*(</string>)', r'\g<1>ILLYRIAN IPTV\2', s)
