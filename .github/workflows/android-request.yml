@@ -176,6 +176,20 @@ jobs:
               for value in ('DE', 'MULTI', 'MULTILANG', 'MULTILINGUAL', 'MULTI AUDIO', 'MULTI-AUDIO', 'MULTIAUDIO', 'MEHRSPRACHIG', 'DUAL AUDIO', 'DUAL-AUDIO'):
                   inv += '1\tlocale\tcore/src/main/java/tv/own/owntv/core/' + relative + '\t' + value + '\n'
           manifest.write_text(inv)
+          # Sort the actual All Versions search results without excluding any language.
+          p = Path('android/app/src/main/java/tv/own/owntv/features/search/SearchViewModel.kt')
+          s = p.read_text()
+          old = '        return searchReader.search(pid, ctx.value, q)'
+          new = '''        val result = searchReader.search(pid, ctx.value, q)
+                  fun rank(name: String): Int = tv.own.owntv.core.trending.TrendingMatcher.languageRank(
+                      tv.own.owntv.core.catalog.ProviderCatalogMetadataParser.parse(name, null).language, name)
+                  return result.copy(movies = result.movies.sortedBy { rank(it.name) }, series = result.series.sortedBy { rank(it.name) })'''
+          assert old in s
+          p.write_text(s.replace(old, new))
+          p = base / 'trending/TrendingMatcher.kt'
+          s = p.read_text()
+          assert 'private fun languageRank(' in s
+          p.write_text(s.replace('private fun languageRank(', 'fun languageRank('))
           # Verify the shared capacity contract before compiling.
           matcher = (base / 'trending/TrendingMatcher.kt').read_text()
           dao = (base / 'database/dao/TrendingDao.kt').read_text()
