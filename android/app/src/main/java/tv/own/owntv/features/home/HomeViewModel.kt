@@ -473,6 +473,8 @@ class HomeViewModel(
         return movies to series
     }
 
+    suspend fun focusedMovieMetadata(movie: MovieEntity): MetadataCacheEntity? = withContext(Dispatchers.IO) { metadata.resolveMovie(movie) }
+    suspend fun focusedSeriesMetadata(series: SeriesEntity): MetadataCacheEntity? = withContext(Dispatchers.IO) { metadata.resolveSeries(series) }
     private fun resolveHeroMetadata(index: Int) {
         val item = _uiState.value.heroItems.getOrNull(index) ?: return
         if (item is HeroItem.LiveHero) return
