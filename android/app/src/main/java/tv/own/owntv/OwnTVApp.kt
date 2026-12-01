@@ -167,7 +167,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
                 kotlinx.coroutines.delay(8_000L)
                 sourceDao.sourceIdsForProfile(profileId).forEach { id ->
                     runCatching {
-                        trending.refresh(id, force = trendingDao.getItems(id).isEmpty())
+                        trending.refresh(id, force = trendingDao.getItems(id).size < 11)
                     }.onFailure { android.util.Log.w(OwnTVApp::class.java.simpleName, it) }
                 }
             }
