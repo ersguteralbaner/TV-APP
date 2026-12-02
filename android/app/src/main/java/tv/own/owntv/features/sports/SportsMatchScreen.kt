@@ -141,10 +141,11 @@ fun SportsMatchScreen(
     }
     // Focus follows the search: the tabs while there is no list (Find channels' button goes away while it
     // runs, and must not take focus with it), the first channel once there is one.
-    LaunchedEffect(m.key, state.list.shown.isNotEmpty(), active) {
+    LaunchedEffect(m.key, state.list.shown.isNotEmpty(), state.bsdStatus, active) {
         if (!active) return@LaunchedEffect
-        if (state.list.shown.isNotEmpty() && !initialFocusDone) {
-            focused = state.list.shown.firstOrNull { it.channel.id == vm.lastPlayedChannelId } ?: state.list.shown.first()
+        val pending = state.bsdStatus == tv.own.owntv.core.sports.BsdStatus.NOT_REQUESTED || state.bsdStatus == tv.own.owntv.core.sports.BsdStatus.LOADING
+        if (state.list.shown.isNotEmpty() && !initialFocusDone && !pending) {
+            focused = state.list.shown.first()
             val index = state.list.shown.indexOfFirst { it.channel.id == focused?.channel?.id }
             if (index >= 0) channelList.scrollToItem(index)
             kotlinx.coroutines.delay(60)
@@ -302,6 +303,10 @@ fun SportsMatchScreen(
                         Text(stringResource(R.string.sports_language_first, languageName(lang)), style = stageText(18, 400), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                Row(Modifier.padding(top = 8.mpx).focusGroup(), horizontalArrangement = Arrangement.spacedBy(9.mpx)) {
+                    SportsChip(stringResource(R.string.illyrian_sports_german), on = state.filter.countries == setOf(java.util.Locale.GERMANY.country), icon = OwnTVIcon.LANGUAGE, onClick = { vm.setGermanOnly(true) })
+                    SportsChip(stringResource(R.string.illyrian_sports_all_countries), on = state.filter.countries.isEmpty() && state.filter.languages.isEmpty(), icon = OwnTVIcon.NETWORK, onClick = { vm.setGermanOnly(false) })
+                }
                 FilterChips(state.filter, onOpenFilters)
                 Text(
                     when (state.bsdStatus) {
@@ -318,9 +323,13 @@ fun SportsMatchScreen(
                 // Ends above the key hints at the bottom of the screen, which would otherwise cover the last rows.
                 LazyColumn(Modifier.weight(1f).padding(top = 6.mpx, bottom = 84.mpx).focusRestorer().focusGroup(), state = channelList) {
                     items(shown, key = { it.channel.id }) { o ->
+                        if (o.channel.id == shown.firstOrNull { it.tier == WatchTier.LIKELY && it.bsdHint == null }?.channel?.id) {
+                            Text(stringResource(R.string.illyrian_sports_generic), style = stageText(18, 600), color = StageColors.Muted, modifier = Modifier.padding(12.mpx))
+                        }
                         ChannelRow(
                             o, m,
                             onClick = {
+                                initialFocusDone = true
                                 focused = o
                                 if (previewOn) liveVm.playPreview(o.channel)
                                 runCatching { previewFocus.requestFocus() }
@@ -695,7 +704,6 @@ internal fun ChannelRow(o: WatchOption, m: Match, onClick: () -> Unit, onHold: (
                 qualityTag(o.facets.qualityRank)?.let { StageTag(it) }
             }
             val (color, icon, text) = when {
-                playing -> Triple(StageColors.Muted, null, stringResource(R.string.sports_playing_now))
                 o.tier == WatchTier.GUIDE -> Triple(TierGuide, OwnTVIcon.EPG, o.guideTitle?.let { stringResource(R.string.sports_reason_guide, it) } ?: stringResource(R.string.sports_confirmed))
                 o.tier == WatchTier.EVENT -> Triple(TierEvent, OwnTVIcon.LIVE_TV, stringResource(R.string.sports_reason_event))
                 o.tier == WatchTier.BSD -> Triple(TierEvent, OwnTVIcon.LIVE_TV, stringResource(R.string.illyrian_bsd_exact, o.bsdHint?.name.orEmpty(), o.bsdHint?.country.orEmpty()))
