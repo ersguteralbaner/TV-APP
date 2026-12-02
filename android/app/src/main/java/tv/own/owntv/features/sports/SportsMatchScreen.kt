@@ -260,7 +260,8 @@ fun SportsMatchScreen(
                         when (state.bsdStatus) {
                             tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
                             tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
-                            tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
+                            tv.own.owntv.core.sports.BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
+                        tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
                             tv.own.owntv.core.sports.BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
                             else -> stringResource(R.string.illyrian_bsd_loading)
                         },
@@ -306,6 +307,7 @@ fun SportsMatchScreen(
                     when (state.bsdStatus) {
                         tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
                         tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
+                        tv.own.owntv.core.sports.BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
                         tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
                         tv.own.owntv.core.sports.BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
                         else -> stringResource(R.string.illyrian_bsd_loading)
