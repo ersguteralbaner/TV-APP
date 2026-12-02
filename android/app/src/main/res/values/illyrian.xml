@@ -16,4 +16,7 @@
     <string name="illyrian_home_loading_trailer">Checking for trailer…</string>
     <string name="illyrian_home_remove_favorite">Remove from favorites</string>
     <string name="illyrian_home_add_favorite">Add to favorites</string>
+    <string name="illyrian_sports_german">German</string>
+    <string name="illyrian_sports_all_countries">All countries</string>
+    <string name="illyrian_sports_generic">Other league suggestions — unconfirmed</string>
 </resources>
