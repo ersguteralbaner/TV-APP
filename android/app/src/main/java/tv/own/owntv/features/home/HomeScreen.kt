@@ -279,8 +279,9 @@ fun HomeScreen(
     }
     LaunchedEffect(actionTarget) {
         val target = actionTarget ?: return@LaunchedEffect
-        actionMetadata = target.movie?.let { vm.focusedMovieMetadata(it) }
-            ?: target.series?.let { vm.focusedSeriesMetadata(it) }
+        actionMetadata = try {
+            target.movie?.let { vm.focusedMovieMetadata(it) } ?: target.series?.let { vm.focusedSeriesMetadata(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         actionMetadataReady = true
     }
     val latestEntry by androidx.compose.runtime.rememberUpdatedState(
@@ -790,8 +791,8 @@ fun HomeScreen(
     // The preview starts after the card has settled, so decoder setup does not compete with the focus
     // lift. A trailer counts as "not previewing": leaving the preview decoding behind the trailer window
     // costs a second video pipeline for a picture nobody can see.
-    LaunchedEffect(isPreviewActive, hero, previewIndex, focusedHeroIndex, lastInteractionMs, trailerVideoKey) {
-        if (!isPreviewActive || trailerVideoKey != null || hero == null || previewIndex < 0 ||
+    LaunchedEffect(isPreviewActive, hero, previewIndex, focusedHeroIndex, lastInteractionMs, trailerVideoKey, actionTarget) {
+        if (!isPreviewActive || actionTarget != null || trailerVideoKey != null || hero == null || previewIndex < 0 ||
             focusedHeroIndex != previewIndex
         ) {
             heroPreviewEngine.stop()
