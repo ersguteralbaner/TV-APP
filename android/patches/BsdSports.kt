@@ -13,6 +13,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
+import java.time.OffsetDateTime
+import android.util.Log
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
@@ -20,6 +24,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 
 data class BsdHint(val name: String, val country: String)
+enum class BsdStatus { NOT_REQUESTED, LOADING, READY, NO_EVENT, ERROR, NOT_SUPPORTED }
 
 internal object BsdSports {
     private const val BASE = "https://sports.bzzoiro.com/api/v2/"
@@ -27,6 +32,9 @@ internal object BsdSports {
     private const val TTL = 3_600_000L
     private data class Cached(val at: Long, val rows: List<BsdHint>)
     private val cache = ConcurrentHashMap<String, Cached>()
+    private val statuses = ConcurrentHashMap<String, BsdStatus>()
+    private val mutex = Mutex()
+    fun status(m: Match): BsdStatus = statuses[m.key] ?: BsdStatus.NOT_REQUESTED
     fun cached(m: Match): List<BsdHint> = cache[m.key]?.takeIf { System.currentTimeMillis() - it.at < TTL }?.rows.orEmpty()
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private fun str(o: JSONObject, vararg keys: String): String {
@@ -55,7 +63,7 @@ internal object BsdSports {
             if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw)
         } finally { conn.disconnect() }
     }
-    private suspend fun rows(path: String, deadline: Long): List<JSONObject> {
+    private suspend fun rows(path: String, deadline: Long, stop: ((List<JSONObject>) -> Boolean)? = null): List<JSONObject> {
         var next = BASE + path + (if (path.contains('?')) "&" else "?") + "limit=200&offset=0"
         val seen = HashSet<String>()
         val out = ArrayList<JSONObject>()
@@ -68,6 +76,7 @@ internal object BsdSports {
             val obj = response as? JSONObject
             val arr = response as? JSONArray ?: obj?.optJSONArray("results") ?: obj?.optJSONArray("events") ?: obj?.optJSONArray("broadcasts") ?: error("BSD response")
             for (i in 0 until arr.length()) arr.optJSONObject(i)?.let(out::add)
+            if (stop?.invoke(out) == true) break
             val n = obj?.optString("next").orEmpty().takeUnless { it == "null" }.orEmpty()
             if (n.isBlank()) {
                 check(obj == null || !obj.has("count") || obj.optInt("count") <= out.size)
@@ -92,38 +101,75 @@ internal object BsdSports {
     private fun hints(rows: List<JSONObject>, fallback: String = "") = rows.mapNotNull { r ->
         val name = str(r, "channel", "channel_name", "tv_channel", "name")
         val nested = r.optJSONObject("channel") ?: r.optJSONObject("tv_channel")
-        val cc = str(r, "country_code", "country").ifBlank { nested?.let { str(it, "country_code", "country") }.orEmpty() }.ifBlank { fallback }
+        val countryObj = r.optJSONObject("country") ?: nested?.optJSONObject("country")
+        val cc = str(r, "country_code").ifBlank { countryObj?.let { str(it, "code", "country_code", "iso2", "name") }.orEmpty() }.ifBlank { str(r, "country") }.ifBlank { nested?.let { str(it, "country_code", "country") }.orEmpty() }.ifBlank { fallback }
         name.takeIf { it.isNotBlank() }?.let { BsdHint(it, country(cc)) }
     }
-    suspend fun fetch(m: Match): List<BsdHint>? {
-        if (m.sport != Sport.SOCCER) return emptyList()
-        cache[m.key]?.takeIf { System.currentTimeMillis() - it.at < TTL }?.let { return it.rows }
-        val home = m.home?.team ?: return emptyList()
-        val away = m.away?.team ?: return emptyList()
+    private fun teamMatches(team: tv.own.owntv.core.sports.model.Team, name: String): Boolean {
+        val tokens = TeamNames.tokens(name).toSet()
+        if (tokens.isEmpty()) return false
+        if (TeamNames.keyOf(team).foundIn(tokens)) return true
+        // Both directions are required: providers can use a short or a full club name.
+        val variants = TeamNames.variantsOf(team)
+        val generic = setOf("city", "united", "real", "sporting", "athletic", "team", "women", "club")
+        return variants.any { v -> tokens.all { it in v } && tokens.any { it.length >= 4 && it !in generic } }
+    }
+    suspend fun fetch(m: Match): List<BsdHint>? = mutex.withLock { fetchLocked(m) }
+    private suspend fun fetchLocked(m: Match): List<BsdHint>? {
+        if (m.sport != Sport.SOCCER) {
+            statuses[m.key] = BsdStatus.NOT_SUPPORTED
+            return emptyList()
+        }
+        cache[m.key]?.takeIf { System.currentTimeMillis() - it.at < TTL }?.let {
+            statuses[m.key] = BsdStatus.READY
+            return it.rows
+        }
+        statuses[m.key] = BsdStatus.LOADING
+        val home = m.home?.team
+        val away = m.away?.team
+        if (home == null || away == null) {
+            statuses[m.key] = BsdStatus.NO_EVENT
+            return null
+        }
         val deadline = System.currentTimeMillis() + 180_000
         return try {
             val date = Instant.ofEpochMilli(m.startMs).atZone(ZoneId.systemDefault()).toLocalDate()
             val query = "events/?date_from=" + date + "&date_to=" + date
             fun match(r: JSONObject): Boolean {
-                val time = runCatching { Instant.parse(str(r, "event_date", "date", "start_time", "kickoff")).toEpochMilli() }.getOrNull() ?: return false
+                val stamp = str(r, "event_date", "date", "start_time", "kickoff")
+                val time = runCatching { Instant.parse(stamp).toEpochMilli() }.getOrNull()
+                    ?: runCatching { OffsetDateTime.parse(stamp).toInstant().toEpochMilli() }.getOrNull()
+                    ?: return false
                 val h = str(r, "home_team", "home_team_name", "home_name")
                 val a = str(r, "away_team", "away_team_name", "away_name")
                 return abs(time - m.startMs) <= 90 * 60_000L &&
-                    TeamNames.keyOf(home).foundIn(TeamNames.tokens(h).toSet()) &&
-                    TeamNames.keyOf(away).foundIn(TeamNames.tokens(a).toSet())
+                    teamMatches(home, h) && teamMatches(away, a)
             }
-            val filtered = rows(query + "&team_name=" + enc(home.name), deadline).filter(::match)
-            val event = filtered.singleOrNull() ?: rows(query, deadline).filter(::match).singleOrNull() ?: return null
-            val id = event.optString("id")
-            if (id.isBlank()) return null
-            val path = "events/" + enc(id) + "/broadcasts/"
-            val de = try { hints(rows(path + "?country_code=DE", deadline), "DE") } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+            // Same early-stop lookup as webOS: do not download all fixtures once the match is found.
+            val found = rows(query + "&team_name=" + enc(home.name), deadline) { list -> list.count(::match) == 1 }.filter(::match)
+            val event = found.singleOrNull() ?: rows(query, deadline) { list -> list.count(::match) == 1 }.filter(::match).singleOrNull()
+            if (event == null || event.optString("id").isBlank()) {
+                statuses[m.key] = BsdStatus.NO_EVENT
+                Log.w("ILLYRIAN-BSD", "No unique event for " + m.key)
+                return null
+            }
+            val path = "events/" + enc(event.optString("id")) + "/broadcasts/"
+            val de = try { hints(rows(path + "?country_code=DE", deadline), "DE") } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("ILLYRIAN-BSD", "German request failed", e); emptyList() }
             val all = hints(rows(path, deadline))
             val result = (de + all).distinctBy { it.country + "|" + it.name.lowercase() }
-            if (cache.size >= 100) cache.entries.minByOrNull { it.value.at }?.key?.let { cache.remove(it) }
+            if (cache.size >= 100) cache.entries.minByOrNull { it.value.at }?.key?.let { cache.remove(it); statuses.remove(it) }
             cache[m.key] = Cached(System.currentTimeMillis(), result)
+            statuses[m.key] = BsdStatus.READY
+            Log.d("ILLYRIAN-BSD", "Broadcast count=" + result.size + " match=" + m.key)
             result
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        } catch (e: CancellationException) {
+            statuses.remove(m.key)
+            throw e
+        } catch (e: Exception) {
+            statuses[m.key] = BsdStatus.ERROR
+            Log.w("ILLYRIAN-BSD", "Broadcast lookup failed for " + m.key, e)
+            null
+        }
     }
 
     private val family = Regex("""(?:^| )((?:laliga|liga de campeones|dazn(?: sport| event| live)?|sky sport(?: bundesliga| news| mix| football)?|arena sport(?: premium)?|bein sport(?: max| premium)?|espn(?: plus)?|tnt sport|sport tv|premier sport|eurosport|canal sport|super sport|supersport|sportdigital|fox sport|eleven sport|polsat sport|nova sport|match sport|movistar deporte))\s*([0-9]+)(?= |$)""")
@@ -144,6 +190,11 @@ internal object BsdSports {
         val f = family.find(n)?.groupValues?.get(1)
         return (f ?: n).split(' ').filter { it.length >= 2 && it.none(Char::isDigit) }.take(3)
     }
+    fun queries(b: BsdHint): List<List<String>> {
+        val words = terms(b)
+        if (words.isEmpty()) return emptyList()
+        return listOf(words, words.flatMap { if (it == "laliga") listOf("la", "liga") else if (it == "sport") listOf("sport") else listOf(it) }).distinct()
+    }
     fun level(b: BsdHint, channel: String, channelCountry: String?): Int {
         if (WatchMatcher.isSeparator(channel) || service.containsMatchIn(b.name)) return 0
         val cc = country(channelCountry)
@@ -152,9 +203,11 @@ internal object BsdSports {
         val n = norm(channel)
         val target = family.find(a)
         if (target != null) {
+            if (target.groupValues[1] == "laliga" && n.contains("dazn") != a.contains("dazn")) return 0
             val relatives = family.findAll(n).filter { it.groupValues[1] == target.groupValues[1] }.toList()
             if (relatives.any { it.groupValues[2].toIntOrNull() == target.groupValues[2].toIntOrNull() }) return if (cc.isBlank() && b.country.isNotBlank()) 1 else 2
             if (relatives.isNotEmpty()) return 1
+            if (target.groupValues[1] == "laliga" && n.contains("dazn")) return 0
             if (target.groupValues[1] == "laliga" && Regex("""(?:^| )laliga(?: |$)""").containsMatchIn(n) && !n.contains("hypermotion")) return 1
             return 0
         }
