@@ -1,4 +1,12 @@
 <resources><string name="illyrian_manual_update">Updates über die ILLYRIAN IPTV APK installieren.</string><string name="illyrian_week_movies">Beliebte Filme · diese Woche</string>
 <string name="illyrian_week_series">Beliebte Serien · diese Woche</string>
 <string name="illyrian_new_movies">Neu hinzugefügte Filme</string>
-<string name="illyrian_new_series">Neu hinzugefügte Serien</string></resources>
+<string name="illyrian_new_series">Neu hinzugefügte Serien</string>
+<string name="illyrian_bsd_count">BSD · %1$d internationale Senderhinweise</string>
+<string name="illyrian_bsd_no_event">BSD · Spiel nicht gefunden</string>
+<string name="illyrian_bsd_error">BSD · Abfrage fehlgeschlagen – alternative Suche</string>
+<string name="illyrian_bsd_unsupported">BSD · Für diese Sportart nicht verfügbar</string>
+<string name="illyrian_bsd_loading">BSD · Sender werden geladen…</string>
+<string name="illyrian_bsd_exact">BSD · %1$s %2$s</string>
+<string name="illyrian_bsd_alternative">BSD · %1$s %2$s · Gleiche Senderfamilie (unbestätigt)</string>
+</resources>
