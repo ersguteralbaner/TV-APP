@@ -488,8 +488,17 @@ fun OwnTVShell(
     // profile that is immediately; profile/PIN gates keep the shell out of composition until authorized.
     val resumeSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val startupChannelUnavailable = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.settings_startup_channel_unavailable)
+    var startupRouteReady by remember { mutableStateOf(false) }
+    val initialHomeState by homeVm.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(startupRouteReady, selectedSection, playerMode, initialHomeState.isLoading) {
+        if (startupRouteReady && (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE || !initialHomeState.isLoading)) {
+            withFrameNanos { }
+            withFrameNanos { }
+            onStartupSettled()
+        }
+    }
     LaunchedEffect(Unit) {
-        if (playerMode != PlayerMode.NONE) { onStartupSettled(); return@LaunchedEffect }
+        if (playerMode != PlayerMode.NONE) { startupRouteReady = true; return@LaunchedEffect }
         val pid = resumeSettings.activeProfileId.first()
         when (val startupMode = resumeSettings.startupMode(pid).first()) {
             tv.own.owntv.core.settings.StartupMode.LAST_CHANNEL -> {
@@ -566,7 +575,7 @@ fun OwnTVShell(
             tv.own.owntv.core.settings.StartupMode.HOME -> Unit
         }
         tv.own.owntv.core.util.Perf.stamp("startup-settled")
-        onStartupSettled()
+        startupRouteReady = true
     }
 
     // Movies/Series/Live load on first open via their reactive Paging flows — their indexed first page is
