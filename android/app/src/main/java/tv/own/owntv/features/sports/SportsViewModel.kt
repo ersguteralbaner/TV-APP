@@ -418,7 +418,7 @@ class SportsViewModel(
         }.onStart { emit(ChannelSearch.Searching) }.flowOn(Dispatchers.Default)
         combine(boards, config, search, pageFilter, playlists) { b, c, s, f, lists ->
             val appLanguage = Locale.getDefault().language
-            val filter = f ?: WatchFilter.from(c, appLanguage, lists.map { it.first })
+            val filter = f ?: WatchFilter.from(c, appLanguage, lists.map { it.first }).copy(languages = emptySet(), countries = emptySet())
             val preferred = c.preferredLanguages(appLanguage).toList()
             val opts = (s as? ChannelSearch.Found)?.options.orEmpty()
             MatchPageState(
@@ -513,6 +513,14 @@ class SportsViewModel(
         if (match != null) stopSportsPrefetch()
         findAsked.value = match != null
         openMatch.value = match
+    }
+
+    fun setGermanOnly(german: Boolean) {
+        val filter = matchPage.value?.filter ?: return
+        pageFilter.value = filter.copy(
+            countries = if (german) setOf(java.util.Locale.GERMANY.country) else emptySet(),
+            languages = emptySet(), strict = true,
+        )
     }
 
     /** A change in the filter panel. With "Remember these filters" on, it is saved to Settings → Sports as well. */
