@@ -239,6 +239,8 @@ internal object BsdSports {
         }
         return 0
     }
+    private val otherSport = Regex("""\b(basketball|nba|wnba|ncaa men's basketball|ncaa womens basketball|mma|ufc|boxing|ice hockey|nhl|baseball|mlb|nfl|american football)\b""", RegexOption.IGNORE_CASE)
+    fun wrongSport(m: Match, name: String): Boolean = m.sport == Sport.SOCCER && otherSport.containsMatchIn(name)
     fun priority(m: Match, raw: String?): Int {
         val cc = country(raw)
         if (cc == "DE") return 0
