@@ -93,6 +93,14 @@ import tv.own.owntv.features.shell.components.MediaDetailsScreen
 import tv.own.owntv.features.shell.components.MediaDetailsUi
 import tv.own.owntv.player.HeroPreviewEngine
 import tv.own.owntv.ui.components.BrandLockup
+import tv.own.owntv.ui.components.longPressMenuGuard
+import tv.own.owntv.ui.components.trapAllFocusExit
+import tv.own.owntv.ui.components.OwnTVPopup
+import tv.own.owntv.ui.stage.StageMenu
+import tv.own.owntv.ui.stage.StageMenuHeader
+import tv.own.owntv.ui.stage.StageMenuItem
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.withFrameNanos
 import tv.own.owntv.ui.components.InAppToast
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.components.TrailerPlayerScreen
@@ -250,6 +258,31 @@ fun HomeScreen(
     // carry-over). Compose's own restorer cannot follow a card inside a lazy row inside a lazy column.
     var lastFocus by remember { mutableStateOf<FocusRequester?>(null) }
     val track: (FocusRequester) -> Unit = { lastFocus = it }
+    var actionTarget by remember { mutableStateOf<HomeActionTarget?>(null) }
+    var actionMetadata by remember { mutableStateOf<MetadataCacheEntity?>(null) }
+    var actionMetadataReady by remember { mutableStateOf(false) }
+    var menuReturnFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    fun openActions(movie: MovieEntity?, series: SeriesEntity?, play: () -> Unit, trailer: String? = null) {
+        if (movie == null && series == null) return
+        menuReturnFocus = lastFocus
+        vm.stopPreview()
+        heroPreviewEngine.stop()
+        previewIndex = -1
+        actionMetadata = null
+        actionMetadataReady = false
+        actionTarget = HomeActionTarget(movie, series, play, trailer)
+    }
+    fun restoreMenuFocus() {
+        val target = menuReturnFocus
+        menuReturnFocus = null
+        homeScope.launch { withFrameNanos { }; runCatching { target?.requestFocus() } }
+    }
+    LaunchedEffect(actionTarget) {
+        val target = actionTarget ?: return@LaunchedEffect
+        actionMetadata = target.movie?.let { vm.focusedMovieMetadata(it) }
+            ?: target.series?.let { vm.focusedSeriesMetadata(it) }
+        actionMetadataReady = true
+    }
     val latestEntry by androidx.compose.runtime.rememberUpdatedState(
         lastFocus ?: if (fullBleed) playFocus else renderRows.firstOrNull()?.let(rowFocusRequester),
     )
@@ -524,6 +557,13 @@ fun HomeScreen(
                                     TrendingPosterRow(
                                         title = title, items = items, start = contentStart,
                                         onItemClick = { item -> onActivateTrending(item) { trendingToast.show(trendingUnavailableMessage); vm.refresh() } },
+                                        onItemLongClick = { item ->
+                                            val play = { onActivateTrending(item) { trendingToast.show(trendingUnavailableMessage); vm.refresh() } }
+                                            when (item) {
+                                                is TrendingHomeItem.Movie -> openActions(item.movie, null, play, item.snapshot.trailerKey)
+                                                is TrendingHomeItem.Series -> openActions(null, item.series, play, item.snapshot.trailerKey)
+                                            }
+                                        },
                                         onFocus = onNonHeroFocused,
                                         firstItemFocusRequester = if (!fullBleed && index == 0) firstItemFocusRequester else null,
                                         track = track,
@@ -567,6 +607,13 @@ fun HomeScreen(
                                             onChildFocused()
                                         } else if (focusedHeroIndex == index) {
                                             focusedHeroIndex = -1
+                                        }
+                                    },
+                                    onLongPress = { item ->
+                                        when (item) {
+                                            is HeroItem.MovieHero -> openActions(item.movie, null, { onPlayMovie(item.movie.id, item.positionMs) })
+                                            is HeroItem.SeriesHero -> openActions(null, item.series, { onPlayEpisode(item.series.id, item.episode.id, item.positionMs) })
+                                            is HeroItem.LiveHero -> Unit
                                         }
                                     },
                                     onPlay = { item ->
@@ -632,6 +679,7 @@ fun HomeScreen(
                                 poster = { it.posterUrl },
                                 start = contentStart,
                                 onItemClick = onOpenMovie,
+                                onItemLongClick = { item -> openActions(item, null, { onPlayMovie(item.id, 0L) }) },
                                 onItemFocused = selectMovie,
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
@@ -647,6 +695,7 @@ fun HomeScreen(
                                 poster = { it.posterUrl },
                                 start = contentStart,
                                 onItemClick = onOpenSeries,
+                                onItemLongClick = { item -> openActions(null, item, { onOpenSeries(item) }) },
                                 onItemFocused = selectSeries,
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
@@ -659,6 +708,7 @@ fun HomeScreen(
                                 items = state.continueMovies,
                                 start = contentStart,
                                 onItemClick = { onPlayMovie(it.sourceItemId, it.positionMs) },
+                                onItemLongClick = { item -> homeScope.launch { val movie = vm.homeActionMovie(item.sourceItemId); openActions(movie, null, { onPlayMovie(item.sourceItemId, item.positionMs) }) } },
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 track = track,
@@ -670,6 +720,7 @@ fun HomeScreen(
                                 items = state.continueSeries,
                                 start = contentStart,
                                 onItemClick = { onPlayEpisode(0L, it.targetItemId, it.positionMs) },
+                                onItemLongClick = { item -> homeScope.launch { val series = vm.homeActionSeries(item.targetItemId); openActions(null, series, { onPlayEpisode(0L, item.targetItemId, item.positionMs) }) } },
                                 onFocus = onNonHeroFocused,
                                 firstItemFocusRequester = firstItemFocusRequester,
                                 track = track,
@@ -682,12 +733,12 @@ fun HomeScreen(
                 if (state.recentMovies.isNotEmpty()) item(key = R.string.illyrian_new_movies) {
                     FavoritePosterRow(title = stringResource(R.string.illyrian_new_movies), items = state.recentMovies,
                         key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
-                        onItemClick = onOpenMovie, onItemFocused = selectMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                        onItemClick = onOpenMovie, onItemLongClick = { item -> openActions(item, null, { onPlayMovie(item.id, 0L) }) }, onItemFocused = selectMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
                 }
                 if (state.recentSeries.isNotEmpty()) item(key = R.string.illyrian_new_series) {
                     FavoritePosterRow(title = stringResource(R.string.illyrian_new_series), items = state.recentSeries,
                         key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
-                        onItemClick = onOpenSeries, onItemFocused = selectSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                        onItemClick = onOpenSeries, onItemLongClick = { item -> openActions(null, item, { onOpenSeries(item) }) }, onItemFocused = selectSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
                 }
             }
         }
@@ -760,10 +811,24 @@ fun HomeScreen(
         vm.startPreview(scheduledHero)
     }
 
+    actionTarget?.let { target ->
+        val title = actionMetadata?.title ?: target.movie?.name ?: target.series?.name.orEmpty()
+        val key = actionMetadata?.trailerKey?.takeIf { it.isNotBlank() } ?: target.trailer?.takeIf { it.isNotBlank() }
+        val favorite = target.movie?.id?.let { it in favoriteMovies } ?: target.series?.id?.let { it in favoriteSeries } ?: false
+        HomeActionMenu(
+            title = title, trailer = key, metadataReady = actionMetadataReady, favorite = favorite,
+            onPlay = { actionTarget = null; menuReturnFocus = null; target.play() },
+            onDetails = { actionTarget = null; menuReturnFocus = null; target.movie?.let(onOpenMovie) ?: target.series?.let(onOpenSeries) },
+            onTrailer = { video -> actionTarget = null; trailerTitle = title; trailerVideoKey = video },
+            onVersions = { actionTarget = null; menuReturnFocus = null; onOpenTrendingSearch(target.movie?.canonicalTitle?.takeIf { it.isNotBlank() } ?: target.series?.canonicalTitle?.takeIf { it.isNotBlank() } ?: title) },
+            onFavorite = { vm.toggleHomeActionFavorite(target.movie, target.series); actionTarget = null; restoreMenuFocus() },
+            onDismiss = { actionTarget = null; restoreMenuFocus() },
+        )
+    }
     trailerVideoKey?.let { key ->
         TrailerPlayerScreen(videoKey = key, title = trailerTitle) {
             trailerVideoKey = null
-            homeScope.launch {
+            if (menuReturnFocus != null) restoreMenuFocus() else homeScope.launch {
                 kotlinx.coroutines.delay(60)
                 runCatching { trendingTrailerFocus.requestFocus() }
             }
@@ -1178,6 +1243,7 @@ private fun KeepWatchingRow(
     firstFocusRequester: FocusRequester,
     onCardFocusChanged: (index: Int, hasFocus: Boolean) -> Unit,
     onPlay: (HeroItem) -> Unit,
+    onLongPress: (HeroItem) -> Unit,
     track: (FocusRequester) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1205,6 +1271,7 @@ private fun KeepWatchingRow(
                     },
                     line = keepWatchingLine(item),
                     onClick = { onPlay(item) },
+                    onLongClick = if (item is HeroItem.LiveHero) null else ({ onLongPress(item) }),
                     width = w.mpx,
                     height = h.mpx,
                     titleSize = if (big) 20 else 19,
@@ -1315,6 +1382,7 @@ private fun ContinuePosterRow(
     items: List<LauncherContinuationItem>,
     start: Dp,
     onItemClick: (LauncherContinuationItem) -> Unit,
+    onItemLongClick: (LauncherContinuationItem) -> Unit,
     onFocus: () -> Unit,
     firstItemFocusRequester: FocusRequester?,
     track: (FocusRequester) -> Unit,
@@ -1331,6 +1399,7 @@ private fun ContinuePosterRow(
                 StagePoster(
                     title = item.title,
                     onClick = { onItemClick(item) },
+                    onLongClick = { onItemLongClick(item) },
                     width = 196.mpx,
                     height = 294.mpx,
                     modifier = Modifier
@@ -1355,6 +1424,7 @@ private fun <T> FavoritePosterRow(
     poster: (T) -> String?,
     start: Dp,
     onItemClick: (T) -> Unit,
+    onItemLongClick: (T) -> Unit,
     onFocus: () -> Unit,
     firstItemFocusRequester: FocusRequester?,
     track: (FocusRequester) -> Unit,
@@ -1372,6 +1442,7 @@ private fun <T> FavoritePosterRow(
                 StagePoster(
                     title = name(item),
                     onClick = { onItemClick(item) },
+                    onLongClick = { onItemLongClick(item) },
                     width = 196.mpx,
                     height = 294.mpx,
                     modifier = Modifier
@@ -1396,6 +1467,7 @@ private fun TrendingPosterRow(
     items: List<TrendingHomeItem>,
     start: Dp,
     onItemClick: (TrendingHomeItem) -> Unit,
+    onItemLongClick: (TrendingHomeItem) -> Unit,
     onFocus: () -> Unit,
     firstItemFocusRequester: FocusRequester?,
     track: (FocusRequester) -> Unit,
@@ -1418,6 +1490,7 @@ private fun TrendingPosterRow(
                         is TrendingHomeItem.Series -> item.series.name
                     },
                     onClick = { onItemClick(item) },
+                    onLongClick = { onItemLongClick(item) },
                     width = 196.mpx,
                     height = 294.mpx,
                     rating = item.snapshot.rating?.let(::ratingText),
@@ -1612,3 +1685,30 @@ private fun LibraryLoadingBanner(titles: Int, trendingOn: Boolean, modifier: Mod
     }
 }
 
+
+private data class HomeActionTarget(val movie: MovieEntity?, val series: SeriesEntity?, val play: () -> Unit, val trailer: String?)
+
+@Composable
+private fun HomeActionMenu(
+    title: String, trailer: String?, metadataReady: Boolean, favorite: Boolean,
+    onPlay: () -> Unit, onDetails: () -> Unit, onTrailer: (String) -> Unit,
+    onVersions: () -> Unit, onFavorite: () -> Unit, onDismiss: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    BackHandler { onDismiss() }
+    OwnTVPopup(onDismissRequest = onDismiss, stageLayout = true) {
+        Box(Modifier.fillMaxSize().background(StageColors.Scrim).longPressMenuGuard(), contentAlignment = Alignment.Center) {
+            StageMenu(Modifier.width(620.mpx).trapAllFocusExit().focusGroup()) {
+                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
+                StageMenuHeader(title = title, subtitle = null)
+                StageMenuItem(stringResource(R.string.illyrian_home_play), onClick = onPlay, icon = OwnTVIcon.PLAY_CIRCLE, modifier = Modifier.focusRequester(first))
+                StageMenuItem(stringResource(R.string.illyrian_home_details), onClick = onDetails, icon = OwnTVIcon.LAYERS)
+                if (trailer != null) StageMenuItem(stringResource(R.string.home_trending_trailer), onClick = { onTrailer(trailer) }, icon = OwnTVIcon.PLAY_CIRCLE)
+                else Text(stringResource(if (metadataReady) R.string.illyrian_home_no_trailer else R.string.illyrian_home_loading_trailer), style = stageText(18, 500), color = StageColors.Muted, modifier = Modifier.padding(12.mpx))
+                StageMenuItem(stringResource(R.string.home_trending_all_versions), onClick = onVersions, icon = OwnTVIcon.LAYERS)
+                StageMenuItem(stringResource(if (favorite) R.string.illyrian_home_remove_favorite else R.string.illyrian_home_add_favorite), onClick = onFavorite, icon = OwnTVIcon.STAR)
+                StageMenuItem(stringResource(R.string.common_cancel), onClick = onDismiss, icon = OwnTVIcon.CLOSE)
+            }
+        }
+    }
+}
