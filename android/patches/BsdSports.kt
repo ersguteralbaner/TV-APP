@@ -9,7 +9,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import tv.own.owntv.core.sports.model.Match
 import tv.own.owntv.core.sports.model.Sport
-import java.net.HttpURLConnection
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
@@ -24,16 +31,17 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 
 data class BsdHint(val name: String, val country: String)
-enum class BsdStatus { NOT_REQUESTED, LOADING, READY, NO_EVENT, ERROR, NOT_SUPPORTED }
+enum class BsdStatus { NOT_REQUESTED, LOADING, READY, PARTIAL, NO_EVENT, ERROR, NOT_SUPPORTED }
 
 internal object BsdSports {
     private const val BASE = "https://sports.bzzoiro.com/api/v2/"
     private const val TOKEN = "a4f621e1310b0648413b9a4426a14cb6bcdb70ac"
     private const val TTL = 3_600_000L
-    private data class Cached(val at: Long, val rows: List<BsdHint>)
+    private data class Cached(val at: Long, val rows: List<BsdHint>, val complete: Boolean = true)
     private val cache = ConcurrentHashMap<String, Cached>()
     private val statuses = ConcurrentHashMap<String, BsdStatus>()
     private val mutex = Mutex()
+    private val http = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).followRedirects(false).build()
     fun status(m: Match): BsdStatus = statuses[m.key] ?: BsdStatus.NOT_REQUESTED
     fun cached(m: Match): List<BsdHint> = cache[m.key]?.takeIf { System.currentTimeMillis() - it.at < TTL }?.rows.orEmpty()
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -49,40 +57,49 @@ internal object BsdSports {
         }
         return ""
     }
-    private suspend fun page(url: String): Any = withContext(Dispatchers.IO) {
+    private suspend fun page(url: String): Any = suspendCancellableCoroutine { continuation ->
         require(url.startsWith(BASE))
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 8000
-        conn.readTimeout = 10000
-        conn.instanceFollowRedirects = false
-        conn.setRequestProperty("Authorization", "Token " + TOKEN)
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("BSD HTTP " + code)
-            val raw = conn.inputStream.bufferedReader().use { it.readText() }.trim()
-            if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw)
-        } finally { conn.disconnect() }
+        val call = http.newCall(Request.Builder().url(url).header("Authorization", "Token " + TOKEN).build())
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { continuation.resumeWith(Result.failure(e)) }
+            override fun onResponse(call: Call, response: Response) {
+                val result = runCatching {
+                    response.use {
+                        if (!it.isSuccessful) throw IOException("BSD HTTP " + it.code)
+                        val raw = it.body?.string().orEmpty().trim()
+                        if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw)
+                    }
+                }
+                continuation.resumeWith(result)
+            }
+        })
     }
-    private suspend fun rows(path: String, deadline: Long, stop: ((List<JSONObject>) -> Boolean)? = null): List<JSONObject> {
-        var next = BASE + path + (if (path.contains('?')) "&" else "?") + "limit=200&offset=0"
+    private suspend fun rows(path: String, deadline: Long, onPartial: ((List<JSONObject>) -> Unit)? = null, stop: ((List<JSONObject>) -> Boolean)? = null): List<JSONObject> {
+        val base = BASE + path + (if (path.contains('?')) "&" else "?") + "limit=200"
+        var next = base + "&offset=0"
         val seen = HashSet<String>()
+        val signatures = HashSet<String>()
         val out = ArrayList<JSONObject>()
         while (next.isNotBlank()) {
             coroutineContext.ensureActive()
             check(System.currentTimeMillis() < deadline && seen.add(next))
             val response = try { page(next) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                if (Regex("HTTP (400|401|403|404|429)").containsMatchIn(e.message.orEmpty())) throw e
                 delay(500); page(next)
             }
             val obj = response as? JSONObject
             val arr = response as? JSONArray ?: obj?.optJSONArray("results") ?: obj?.optJSONArray("events") ?: obj?.optJSONArray("broadcasts") ?: error("BSD response")
+            check(arr.length() == 0 || signatures.add(arr.toString())) { "BSD repeated page" }
             for (i in 0 until arr.length()) arr.optJSONObject(i)?.let(out::add)
+            onPartial?.invoke(out.toList())
             if (stop?.invoke(out) == true) break
             val n = obj?.optString("next").orEmpty().takeUnless { it == "null" }.orEmpty()
-            if (n.isBlank()) {
-                check(obj == null || !obj.has("count") || obj.optInt("count") <= out.size)
-                break
-            }
-            next = URL(URL(next), n).toString()
+            val more = obj != null && obj.optInt("count", out.size) > out.size
+            if (n.isBlank() && !more) break
+            check(arr.length() > 0) { "BSD empty continuation" }
+            next = if (n.isBlank()) base + "&offset=" + out.size else URL(URL(next), n).toString()
+            check(next.substringBefore('?') == (BASE + path).substringBefore('?')) { "BSD invalid continuation" }
         }
         return out
     }
@@ -120,7 +137,7 @@ internal object BsdSports {
             statuses[m.key] = BsdStatus.NOT_SUPPORTED
             return emptyList()
         }
-        cache[m.key]?.takeIf { System.currentTimeMillis() - it.at < TTL }?.let {
+        cache[m.key]?.takeIf { it.complete && System.currentTimeMillis() - it.at < TTL }?.let {
             statuses[m.key] = BsdStatus.READY
             return it.rows
         }
@@ -132,6 +149,7 @@ internal object BsdSports {
             return null
         }
         val deadline = System.currentTimeMillis() + 180_000
+        var partial = emptyList<BsdHint>()
         return try {
             val date = Instant.ofEpochMilli(m.startMs).atZone(ZoneId.systemDefault()).toLocalDate()
             val query = "events/?date_from=" + date + "&date_to=" + date
@@ -154,9 +172,10 @@ internal object BsdSports {
                 return null
             }
             val path = "events/" + enc(event.optString("id")) + "/broadcasts/"
-            val de = try { hints(rows(path + "?country_code=DE", deadline), "DE") } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("ILLYRIAN-BSD", "German request failed", e); emptyList() }
-            val all = hints(rows(path, deadline))
-            val result = (de + all).distinctBy { it.country + "|" + it.name.lowercase() }
+            val result = hints(rows(path, deadline, onPartial = { pageRows ->
+                partial = hints(pageRows).distinctBy { it.country + "|" + it.name.lowercase() }
+                cache[m.key] = Cached(System.currentTimeMillis(), partial, false)
+            })).distinctBy { it.country + "|" + it.name.lowercase() }
             if (cache.size >= 100) cache.entries.minByOrNull { it.value.at }?.key?.let { cache.remove(it); statuses.remove(it) }
             cache[m.key] = Cached(System.currentTimeMillis(), result)
             statuses[m.key] = BsdStatus.READY
@@ -166,9 +185,10 @@ internal object BsdSports {
             statuses.remove(m.key)
             throw e
         } catch (e: Exception) {
-            statuses[m.key] = BsdStatus.ERROR
+            val usable = partial.ifEmpty { cached(m) }
+            statuses[m.key] = if (usable.isEmpty()) BsdStatus.ERROR else BsdStatus.PARTIAL
             Log.w("ILLYRIAN-BSD", "Broadcast lookup failed for " + m.key, e)
-            null
+            usable.takeIf { it.isNotEmpty() }
         }
     }
 
@@ -180,7 +200,7 @@ internal object BsdSports {
             .replace(Regex("""\bm\s*[+.]\s*"""), "movistar ")
             .replace(Regex("""\b(?:movistar\s+)?(?:la\s*liga|laliga)(?=\s|[0-9]|$)"""), "laliga")
             .replace(Regex("""\bmovistar\s+liga de campeones\b"""), "liga de campeones")
-            .replace(Regex("""\bsports\b"""), "sport")
+            .replace(Regex("""\bsports(?=\s|[0-9]|$)"""), "sport")
             .replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
         return n.replace(Regex("""\s+"""), " ")
     }
