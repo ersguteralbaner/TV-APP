@@ -11,6 +11,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,7 +98,7 @@ open class MainActivity : ComponentActivity() {
      * process that is still alive waits again.
      */
     @Volatile
-    private var startupSettled = false
+    private var startupSettled by mutableStateOf(false)
 
     private val player: tv.own.owntv.player.OwnTVPlayer by inject()
     private val engines: tv.own.owntv.player.PlaybackEngines by inject()
@@ -213,7 +221,7 @@ open class MainActivity : ComponentActivity() {
             if (!contentReady) return@setKeepOnScreenCondition now < splashDeadline
             if (readyAt == 0L) readyAt = now
             // Then until the shell is on the start-up screen, so Home does not flash first.
-            !startupSettled && now < readyAt + STARTUP_SETTLE_TIMEOUT_MS
+            false // hand off to the animated in-app startup overlay
         }
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
         Log.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
@@ -237,6 +245,14 @@ open class MainActivity : ComponentActivity() {
         }
         Perf.stamp("db-probed") // main thread was blocked here: everything above is pre-composition
         setContent {
+            var launchOverlay by remember { mutableStateOf(true) }
+            LaunchedEffect(startupSettled) {
+                if (startupSettled) launchOverlay = false
+            }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(90_000L)
+                launchOverlay = false
+            }
             // First composition pass — splits "process start → Compose is running" from
             // "Compose is running → the destination's data arrived".
             // Deliberately a Unit-returning remember: the point is the side effect happening DURING
@@ -502,6 +518,7 @@ open class MainActivity : ComponentActivity() {
                             else -> Unit
                         }
                         } // end foreground Box (above the background layer)
+                        if (launchOverlay) IllyrianLaunchOverlay()
                     }
                     } // end LocalizedContent
                 }
@@ -514,4 +531,13 @@ open class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun BackgroundLayer(background: tv.own.owntv.core.theme.BackgroundConfig, blurred: BlurredBackdrop?) {
     tv.own.owntv.ui.components.BackgroundPicture(background, blurred, Modifier.fillMaxSize())
+}
+
+@androidx.compose.runtime.Composable
+private fun IllyrianLaunchOverlay() {
+    val transition = rememberInfiniteTransition(label = "launch")
+    val pulse by transition.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "logo")
+    Box(Modifier.fillMaxSize().background(Color(0xFF09090D)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.illyrian_icon), contentDescription = null, modifier = Modifier.size(240.dp).graphicsLayer { scaleX = pulse; scaleY = pulse })
+    }
 }
