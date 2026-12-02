@@ -10,4 +10,10 @@
 <string name="illyrian_bsd_exact">BSD · %1$s %2$s</string>
 <string name="illyrian_bsd_alternative">BSD · %1$s %2$s · Gleiche Senderfamilie (unbestätigt)</string>
     <string name="illyrian_bsd_partial">BSD · %1$d Senderhinweise (unvollständig)</string>
+    <string name="illyrian_home_play">Abspielen / Fortsetzen</string>
+    <string name="illyrian_home_details">Details</string>
+    <string name="illyrian_home_no_trailer">Kein Trailer verfügbar</string>
+    <string name="illyrian_home_loading_trailer">Trailer wird gesucht…</string>
+    <string name="illyrian_home_remove_favorite">Aus Favoriten entfernen</string>
+    <string name="illyrian_home_add_favorite">Zu Favoriten hinzufügen</string>
 </resources>
