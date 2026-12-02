@@ -156,6 +156,7 @@ data class MatchPageState(
     val playlists: List<Pair<Long, String>>,
     val preferredLanguages: List<String>,
     val bsdBroadcasts: List<tv.own.owntv.core.sports.BsdHint> = emptyList(),
+    val bsdStatus: tv.own.owntv.core.sports.BsdStatus = tv.own.owntv.core.sports.BsdStatus.NOT_REQUESTED,
 ) {
     val hasPlaylist: Boolean get() = playlists.isNotEmpty()
 }
@@ -425,6 +426,7 @@ class SportsViewModel(
                 playlists = lists,
                 preferredLanguages = preferred,
                 bsdBroadcasts = watchReader.bsdHints(m),
+                bsdStatus = watchReader.bsdStatus(m),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
