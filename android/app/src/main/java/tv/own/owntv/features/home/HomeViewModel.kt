@@ -283,6 +283,21 @@ class HomeViewModel(
     val favoriteMovieIds: StateFlow<Set<Long>> = favoriteIds(MediaType.MOVIE)
     val favoriteSeriesIds: StateFlow<Set<Long>> = favoriteIds(MediaType.SERIES)
 
+    suspend fun homeActionMovie(id: Long): MovieEntity? = withContext(Dispatchers.IO) { movieDao.getById(id) }
+    suspend fun homeActionSeries(episodeId: Long): SeriesEntity? = withContext(Dispatchers.IO) {
+        seriesDao.getEpisodeById(episodeId)?.let { seriesDao.getSeriesById(it.seriesId) }
+    }
+    fun toggleHomeActionFavorite(movie: MovieEntity?, series: SeriesEntity?) {
+        val id = movie?.id ?: series?.id ?: return
+        val type = if (movie != null) MediaType.MOVIE else MediaType.SERIES
+        viewModelScope.launch {
+            val pid = currentProfileId() ?: return@launch
+            val favs = if (movie != null) favoriteMovieIds.value else favoriteSeriesIds.value
+            if (id in favs) userDataWriter.removeFavorite(pid, type, id)
+            else favoriteDao.add(tv.own.owntv.core.database.entity.FavoriteEntity(profileId = pid, mediaType = type, itemId = id))
+        }
+    }
+
     fun toggleTrendingFavorite(item: TrendingHomeItem) {
         viewModelScope.launch {
             val pid = currentProfileId() ?: return@launch
