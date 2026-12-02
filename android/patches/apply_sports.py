@@ -50,40 +50,31 @@ edit('WatchReader.kt', [
     ('ranked(cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))', 'ranked(m, cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))'),
     ('cache[match.key]?.let { ranked(it, rememberedFor(match)) }', 'cache[match.key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { ranked(match, it, rememberedFor(match)) }'),
     ('private suspend fun ranked(raw: Raw, remembered: RememberedChannel?)', 'fun bsdHints(match: Match): List<BsdHint> = BsdSports.cached(match)\n    fun bsdStatus(match: Match): BsdStatus = BsdSports.status(match)\n\n    private suspend fun ranked(match: Match, raw: Raw, remembered: RememberedChannel?)'),
-    ('return WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)', '''val original = WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)
+    ('return WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)', '''val original = WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered).filterNot { BsdSports.wrongSport(match, it.channel.name) }
         return (original + raw.bsd).groupBy { it.channel.id }.values.map { group ->
             val best = group.minBy { evidenceRank(it) }
             val hint = best.bsdHint ?: group.filter { it.bsdHint != null }.minByOrNull { evidenceRank(it) }?.bsdHint
-            best.copy(bsdHint = hint, countryPriority = BsdSports.priority(match, best.facets.country ?: hint?.country))
+            val cc = best.facets.country ?: group.firstNotNullOfOrNull { it.facets.country } ?: hint?.country
+            best.copy(bsdHint = hint, facets = best.facets.copy(country = cc), countryPriority = BsdSports.priority(match, cc))
         }.sortedWith(watchOrder())'''),
     ('cache[m.key] = Raw(guide, event, likely)', '''if (data is RoomWatchData) onLocal(m, ranked(m, Raw(guide, event, likely), rememberedFor(m)))
             val hints = if (data is RoomWatchData) BsdSports.fetch(m) else emptyList()
-            val broadcastOptions = if (data is RoomWatchData) {
-                val queryIndex = hints.orEmpty().flatMap { hint -> BsdSports.queries(hint).map { it to hint } }.groupBy({ it.first }, { it.second })
-                val facetIndex = HashMap<Long, ChannelFacets>()
-                val options = ArrayList<WatchOption>()
-                for ((query, candidates) in queryIndex) {
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    for (ch in data.bsdCandidates(query)) {
-                        if (BsdSports.wrongSport(m, ch.name)) continue
-                        val facets = facetIndex.getOrPut(ch.id) { ChannelFacets.of(ch.name) }
-                        val cc = BsdSports.country(facets.country)
-                        val best = candidates.asSequence().filter { cc.isBlank() || it.country.isBlank() || cc == it.country }
-                            .map { it to BsdSports.level(it, ch.name, facets.country) }
-                            .filter { it.second > 0 }.maxByOrNull { it.second }
-                        if (best != null) options.add(WatchOption(ch, if (best.second == 2) WatchTier.BSD else WatchTier.LIKELY, facets = facets, bsdHint = best.first))
-                    }
-                }
-                options
-            } else emptyList()
+            val broadcastOptions = if (data is RoomWatchData && !hints.isNullOrEmpty()) data.bsdOptions(m, hints) else emptyList()
             val expiry = if (data !is RoomWatchData) Long.MAX_VALUE else System.currentTimeMillis() + if (BsdSports.status(m) == BsdStatus.READY || BsdSports.status(m) == BsdStatus.NOT_SUPPORTED) 3_600_000L else 30_000L
             cache[m.key] = Raw(guide, event, likely, broadcastOptions, expiry)'''),
-    ('private suspend fun search(fts: String): List<ChannelEntity>', '''internal suspend fun bsdCandidates(words: List<String>): List<ChannelEntity> =
-        search(words.joinToString(" ") { "$it*" }, Int.MAX_VALUE)
+    ('private suspend fun search(fts: String): List<ChannelEntity>', '''internal suspend fun bsdOptions(match: Match, hints: List<BsdHint>): List<WatchOption> {
+        val (channels, groups) = withContext(Dispatchers.IO) {
+            val s = scope()
+            if (s.sourceIds.isEmpty()) return@withContext emptyList<ChannelEntity>() to emptyMap<Long, String>()
+            channelDao.allForSources(s.sourceIds, Int.MAX_VALUE).filter(s.visible) to
+                categoryDao.observe(s.sourceIds, MediaType.LIVE).first().associate { it.id to it.name }
+        }
+        return BsdSports.matchChannels(match, hints, channels, groups)
+    }
 
-    private suspend fun search(fts: String, limit: Int = MAX_CHANNELS): List<ChannelEntity>'''),
+    private suspend fun search(fts: String): List<ChannelEntity>'''),
     ('.getOrElse { Log.w(WatchReader.TAG,', '.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(WatchReader.TAG,'),
-    ('channelDao.searchListDetailedFts(fts, s.sourceIds, MAX_CHANNELS)', 'channelDao.searchListDetailedFts(fts, s.sourceIds, limit)'),
+
 ])
 edit('WatchFilter.kt', [
     ('o.tier > WatchTier.EVENT', 'o.tier > WatchTier.BSD'),
