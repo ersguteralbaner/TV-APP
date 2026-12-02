@@ -97,7 +97,6 @@ open class MainActivity : ComponentActivity() {
      * stays up until then and Home never flashes on the way. Owned by this activity, so a relaunch in a
      * process that is still alive waits again.
      */
-    @Volatile
     private var startupSettled by mutableStateOf(false)
 
     private val player: tv.own.owntv.player.OwnTVPlayer by inject()
@@ -535,8 +534,8 @@ private fun BackgroundLayer(background: tv.own.owntv.core.theme.BackgroundConfig
 
 @androidx.compose.runtime.Composable
 private fun IllyrianLaunchOverlay() {
-    val transition = rememberInfiniteTransition(label = "launch")
-    val pulse by transition.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "logo")
+    val transition = rememberInfiniteTransition()
+    val pulse by transition.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     Box(Modifier.fillMaxSize().background(Color(0xFF09090D)), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.illyrian_icon), contentDescription = null, modifier = Modifier.size(240.dp).graphicsLayer { scaleX = pulse; scaleY = pulse })
     }
