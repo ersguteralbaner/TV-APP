@@ -253,7 +253,7 @@ internal object BsdSports {
             if (i % 128 == 0) coroutineContext.ensureActive()
             val raw = ch.providerName ?: ch.name
             if (WatchMatcher.isSeparator(raw) || wrongSport(m, raw)) continue
-            val cc = channelCountry(raw, groups[ch.categoryId]).orEmpty()
+            val cc = channelCountry(raw, ch.categoryId?.let(groups::get)).orEmpty()
             val n = alias(raw)
             val fs = family.findAll(familyText(raw)).map { it.groupValues[1] to it.groupValues[2].toIntOrNull() }.toList()
             val candidates = LinkedHashSet<Named>()
