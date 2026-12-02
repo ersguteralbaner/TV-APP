@@ -18,10 +18,22 @@ p = base / 'BsdSports.kt'
 shutil.copyfile('android/patches/BsdSports.kt', p)
 changed.add(p.relative_to(core).as_posix())
 edit('WatchMatcher.kt', [
+    ('object WatchMatcher {', '''internal fun evidenceRank(o: WatchOption): Int = when (o.tier) {
+    WatchTier.GUIDE -> 0
+    WatchTier.EVENT -> 1
+    WatchTier.BSD -> 2
+    WatchTier.LIKELY -> if (o.bsdHint != null) 3 else 5
+    WatchTier.REMEMBERED -> 4
+}
+internal fun watchOrder(): Comparator<WatchOption> = compareBy<WatchOption>({ evidenceRank(it) == 5 }, { it.countryPriority }, { evidenceRank(it) })
+
+object WatchMatcher {'''),
+    ('val home = keys.home ?: return false', 'if (BsdSports.wrongSport(keys.match, channelName)) return false\n        val home = keys.home ?: return false'),
     ('enum class WatchTier { GUIDE, EVENT, REMEMBERED, LIKELY }', 'enum class WatchTier { GUIDE, EVENT, BSD, REMEMBERED, LIKELY }'),
     ('val facets: ChannelFacets = ChannelFacets.of(channel.matchName),', 'val facets: ChannelFacets = ChannelFacets.of(channel.matchName),\n    val bsdHint: BsdHint? = null,\n    val countryPriority: Int = 3,'),
 ])
 edit('WatchReader.kt', [
+    ('import kotlinx.coroutines.Dispatchers', 'import kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.ensureActive'),
     ('private class Raw(val guide: List<WatchOption>, val event: List<ChannelEntity>, val likely: List<ChannelEntity>)', 'private class Raw(val guide: List<WatchOption>, val event: List<ChannelEntity>, val likely: List<ChannelEntity>, val bsd: List<WatchOption> = emptyList(), val expires: Long = Long.MAX_VALUE)'),
     ('val todo = matches.filter { it.key !in cache }', 'val todo = matches.filter { (cache[it.key]?.expires ?: 0L) <= System.currentTimeMillis() }'),
     ('ranked(cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))', 'ranked(m, cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))'),
@@ -29,21 +41,31 @@ edit('WatchReader.kt', [
     ('private suspend fun ranked(raw: Raw, remembered: RememberedChannel?)', 'fun bsdHints(match: Match): List<BsdHint> = BsdSports.cached(match)\n    fun bsdStatus(match: Match): BsdStatus = BsdSports.status(match)\n\n    private suspend fun ranked(match: Match, raw: Raw, remembered: RememberedChannel?)'),
     ('return WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)', '''val original = WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)
         return (original + raw.bsd).groupBy { it.channel.id }.values.map { group ->
-            val best = group.minBy { it.tier.ordinal }
-            val hint = group.firstNotNullOfOrNull { it.bsdHint }
+            val best = group.minBy { evidenceRank(it) }
+            val hint = best.bsdHint ?: group.filter { it.bsdHint != null }.minByOrNull { evidenceRank(it) }?.bsdHint
             best.copy(bsdHint = hint, countryPriority = BsdSports.priority(match, best.facets.country ?: hint?.country))
-        }.sortedWith(compareBy<WatchOption>({ it.tier == WatchTier.LIKELY }, { it.countryPriority }, { it.tier.ordinal }))'''),
+        }.sortedWith(watchOrder())'''),
     ('cache[m.key] = Raw(guide, event, likely)', '''val hints = if (data is RoomWatchData) BsdSports.fetch(m) else emptyList()
-            val broadcastOptions = if (data is RoomWatchData) hints.orEmpty().flatMap { hint ->
-                val queries = BsdSports.queries(hint)
-                queries.flatMap { data.bsdCandidates(it) }.distinctBy { it.id }.mapNotNull { ch ->
-                    val facets = ChannelFacets.of(ch.name)
-                    val level = BsdSports.level(hint, ch.name, facets.country)
-                    if (level == 0) null else WatchOption(ch, if (level == 2) WatchTier.BSD else WatchTier.LIKELY, bsdHint = hint)
+            val broadcastOptions = if (data is RoomWatchData) {
+                val queryIndex = hints.orEmpty().flatMap { hint -> BsdSports.queries(hint).map { it to hint } }.groupBy({ it.first }, { it.second })
+                val facetIndex = HashMap<Long, ChannelFacets>()
+                val options = ArrayList<WatchOption>()
+                for ((query, candidates) in queryIndex) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    for (ch in data.bsdCandidates(query)) {
+                        if (BsdSports.wrongSport(m, ch.name)) continue
+                        val facets = facetIndex.getOrPut(ch.id) { ChannelFacets.of(ch.name) }
+                        val cc = BsdSports.country(facets.country)
+                        val best = candidates.asSequence().filter { cc.isBlank() || it.country.isBlank() || cc == it.country }
+                            .map { it to BsdSports.level(it, ch.name, facets.country) }
+                            .filter { it.second > 0 }.maxByOrNull { it.second }
+                        if (best != null) options.add(WatchOption(ch, if (best.second == 2) WatchTier.BSD else WatchTier.LIKELY, facets = facets, bsdHint = best.first))
+                    }
                 }
+                options
             } else emptyList()
-            val expiry = if (data !is RoomWatchData) Long.MAX_VALUE else System.currentTimeMillis() + if (hints == null) 30_000L else 3_600_000L
-            cache[m.key] = Raw(guide, event, if (hints.isNullOrEmpty()) likely else emptyList(), broadcastOptions, expiry)'''),
+            val expiry = if (data !is RoomWatchData) Long.MAX_VALUE else System.currentTimeMillis() + if (BsdSports.status(m) == BsdStatus.READY || BsdSports.status(m) == BsdStatus.NOT_SUPPORTED) 3_600_000L else 30_000L
+            cache[m.key] = Raw(guide, event, likely, broadcastOptions, expiry)'''),
     ('private suspend fun search(fts: String): List<ChannelEntity>', '''internal suspend fun bsdCandidates(words: List<String>): List<ChannelEntity> =
         search(words.joinToString(" ") { "$it*" }, Int.MAX_VALUE)
 
@@ -52,8 +74,10 @@ edit('WatchReader.kt', [
 ])
 edit('WatchFilter.kt', [
     ('o.tier > WatchTier.EVENT', 'o.tier > WatchTier.BSD'),
+    ('o.tier == WatchTier.LIKELY)', 'o.tier == WatchTier.LIKELY && o.bsdHint == null)'),
+    ('it.tier != WatchTier.LIKELY }', 'it.tier != WatchTier.LIKELY || it.bsdHint != null }'),
     ('languages = config.preferredLanguages(appLanguage).let { if (it.isEmpty()) it else it + UNKNOWN },', 'languages = if (config.rememberFilters) config.preferredLanguages(appLanguage).let { if (it.isEmpty()) it else it + UNKNOWN } else emptySet(),'),
-    ('val order = compareBy<WatchOption>({ it.tier.ordinal }, ::prefIndex)', 'val order = compareBy<WatchOption>({ it.tier == WatchTier.LIKELY }, { it.countryPriority }, { it.tier.ordinal }, ::prefIndex)'),
+    ('val order = compareBy<WatchOption>({ it.tier.ordinal }, ::prefIndex)', 'val order = watchOrder().thenBy(::prefIndex)'),
 ])
 
 # Retain the translation gate. Explicitly classify only the newly added technical literals
