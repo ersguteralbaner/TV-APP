@@ -351,6 +351,7 @@ class SportsViewModel(
 
     /** Warm the visible first ten games serially, never start any playback. */
     fun prefetchSports(matches: List<Match>) {
+        if (openMatch.value != null) return
         val first = matches.distinctBy { it.key }.take(10)
         val keys = first.map { it.key }
         if (keys == warmKeys && warmJob?.isActive == true) return
@@ -406,7 +407,12 @@ class SportsViewModel(
                 !asked -> emit(ChannelSearch.NotSearched)
                 else -> {
                     emit(ChannelSearch.Searching)
-                    emit(ChannelSearch.Found(watchReader.watchFor(listOf(m)) { SportsMemory.rememberedFor(c, it) }[m.key].orEmpty()))
+                    emitAll(kotlinx.coroutines.flow.channelFlow<ChannelSearch> {
+                        val final = watchReader.watchForProgress(listOf(m), onLocal = { _, options ->
+                            if (options.isNotEmpty()) send(ChannelSearch.Found(options))
+                        }) { SportsMemory.rememberedFor(c, it) }
+                        send(ChannelSearch.Found(final[m.key].orEmpty()))
+                    })
                 }
             }
         }.onStart { emit(ChannelSearch.Searching) }.flowOn(Dispatchers.Default)
