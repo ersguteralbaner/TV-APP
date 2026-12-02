@@ -9,4 +9,5 @@
 <string name="illyrian_bsd_loading">BSD · Loading broadcast listings…</string>
 <string name="illyrian_bsd_exact">BSD · %1$s %2$s</string>
 <string name="illyrian_bsd_alternative">BSD · %1$s %2$s · Same channel family (unconfirmed)</string>
+    <string name="illyrian_bsd_partial">BSD · %1$d partial broadcast listings</string>
 </resources>
