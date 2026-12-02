@@ -26,7 +26,7 @@ edit('WatchReader.kt', [
     ('val todo = matches.filter { it.key !in cache }', 'val todo = matches.filter { (cache[it.key]?.expires ?: 0L) <= System.currentTimeMillis() }'),
     ('ranked(cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))', 'ranked(m, cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))'),
     ('cache[match.key]?.let { ranked(it, rememberedFor(match)) }', 'cache[match.key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { ranked(match, it, rememberedFor(match)) }'),
-    ('private suspend fun ranked(raw: Raw, remembered: RememberedChannel?)', 'fun bsdHints(match: Match): List<BsdHint> = BsdSports.cached(match)\n\n    private suspend fun ranked(match: Match, raw: Raw, remembered: RememberedChannel?)'),
+    ('private suspend fun ranked(raw: Raw, remembered: RememberedChannel?)', 'fun bsdHints(match: Match): List<BsdHint> = BsdSports.cached(match)\n    fun bsdStatus(match: Match): BsdStatus = BsdSports.status(match)\n\n    private suspend fun ranked(match: Match, raw: Raw, remembered: RememberedChannel?)'),
     ('return WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)', '''val original = WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)
         return (original + raw.bsd).groupBy { it.channel.id }.values.map { group ->
             val best = group.minBy { it.tier.ordinal }
@@ -35,8 +35,8 @@ edit('WatchReader.kt', [
         }.sortedWith(compareBy<WatchOption>({ it.tier == WatchTier.LIKELY }, { it.countryPriority }, { it.tier.ordinal }))'''),
     ('cache[m.key] = Raw(guide, event, likely)', '''val hints = if (data is RoomWatchData) BsdSports.fetch(m) else emptyList()
             val broadcastOptions = if (data is RoomWatchData) hints.orEmpty().flatMap { hint ->
-                val terms = BsdSports.terms(hint)
-                if (terms.isEmpty()) emptyList() else data.bsdCandidates(terms).mapNotNull { ch ->
+                val queries = BsdSports.queries(hint)
+                queries.flatMap { data.bsdCandidates(it) }.distinctBy { it.id }.mapNotNull { ch ->
                     val facets = ChannelFacets.of(ch.name)
                     val level = BsdSports.level(hint, ch.name, facets.country)
                     if (level == 0) null else WatchOption(ch, if (level == 2) WatchTier.BSD else WatchTier.LIKELY, bsdHint = hint)
