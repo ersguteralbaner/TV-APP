@@ -9,4 +9,5 @@
 <string name="illyrian_bsd_loading">BSD · Sender werden geladen…</string>
 <string name="illyrian_bsd_exact">BSD · %1$s %2$s</string>
 <string name="illyrian_bsd_alternative">BSD · %1$s %2$s · Gleiche Senderfamilie (unbestätigt)</string>
+    <string name="illyrian_bsd_partial">BSD · %1$d Senderhinweise (unvollständig)</string>
 </resources>
