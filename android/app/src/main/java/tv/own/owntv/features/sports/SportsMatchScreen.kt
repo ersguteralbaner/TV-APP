@@ -256,6 +256,18 @@ fun SportsMatchScreen(
                     }
                 }
                 if (state.list.total == 0) {
+                    Text(
+                        when (state.bsdStatus) {
+                            tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
+                            tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
+                            tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
+                            tv.own.owntv.core.sports.BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
+                            else -> stringResource(R.string.illyrian_bsd_loading)
+                        },
+                        style = stageText(16, 500), color = StageColors.Muted,
+                        modifier = Modifier.padding(top = 5.mpx, bottom = 5.mpx)
+                    )
+
                     Text(stringResource(R.string.sports_watch_live), style = stageText(24, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(stringResource(R.string.sports_not_on_channels), style = stageText(19, 400), color = StageColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.mpx))
                     return@Column
@@ -290,6 +302,17 @@ fun SportsMatchScreen(
                     }
                 }
                 FilterChips(state.filter, onOpenFilters)
+                Text(
+                    when (state.bsdStatus) {
+                        tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
+                        tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
+                        tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
+                        tv.own.owntv.core.sports.BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
+                        else -> stringResource(R.string.illyrian_bsd_loading)
+                    },
+                    style = stageText(16, 500), color = StageColors.Muted,
+                    modifier = Modifier.padding(top = 5.mpx, bottom = 5.mpx)
+                )
                 // Ends above the key hints at the bottom of the screen, which would otherwise cover the last rows.
                 LazyColumn(Modifier.weight(1f).padding(top = 6.mpx, bottom = 84.mpx).focusRestorer().focusGroup(), state = channelList) {
                     items(shown, key = { it.channel.id }) { o ->
@@ -673,7 +696,8 @@ internal fun ChannelRow(o: WatchOption, m: Match, onClick: () -> Unit, onHold: (
                 playing -> Triple(StageColors.Muted, null, stringResource(R.string.sports_playing_now))
                 o.tier == WatchTier.GUIDE -> Triple(TierGuide, OwnTVIcon.EPG, o.guideTitle?.let { stringResource(R.string.sports_reason_guide, it) } ?: stringResource(R.string.sports_confirmed))
                 o.tier == WatchTier.EVENT -> Triple(TierEvent, OwnTVIcon.LIVE_TV, stringResource(R.string.sports_reason_event))
-                o.tier == WatchTier.BSD -> Triple(TierEvent, OwnTVIcon.LIVE_TV, o.bsdHint?.name ?: stringResource(R.string.sports_confirmed))
+                o.tier == WatchTier.BSD -> Triple(TierEvent, OwnTVIcon.LIVE_TV, stringResource(R.string.illyrian_bsd_exact, o.bsdHint?.name.orEmpty(), o.bsdHint?.country.orEmpty()))
+                o.tier == WatchTier.LIKELY && o.bsdHint != null -> Triple(StageColors.Muted, null, stringResource(R.string.illyrian_bsd_alternative, o.bsdHint?.name.orEmpty(), o.bsdHint?.country.orEmpty()))
                 o.tier == WatchTier.REMEMBERED -> Triple(TierPick, OwnTVIcon.STAR, stringResource(R.string.sports_reason_pick, leagueName(m)))
                 else -> Triple(StageColors.Muted, null, stringResource(R.string.sports_reason_likely, leagueName(m)))
             }
