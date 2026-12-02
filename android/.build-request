@@ -4,3 +4,5 @@ Sport: sequential prefetch, BSD, country ranking, channel family alternatives, p
 Retry after Core i18n normalized empty separator fix.
 
 Android 2.3.19: animated startup overlay and initial Home readiness gate.
+
+Retry Android 2.3.19 after startup animation literal and state fixes.
