@@ -1,4 +1,12 @@
 <resources><string name="illyrian_app_name" translatable="false">ILLYRIAN IPTV</string><string name="illyrian_manual_update">Install updates using your ILLYRIAN IPTV APK.</string><string name="illyrian_week_movies">Popular movies · this week</string>
 <string name="illyrian_week_series">Popular series · this week</string>
 <string name="illyrian_new_movies">Recently added movies</string>
-<string name="illyrian_new_series">Recently added series</string></resources>
+<string name="illyrian_new_series">Recently added series</string>
+<string name="illyrian_bsd_count">BSD · %1$d broadcast listings</string>
+<string name="illyrian_bsd_no_event">BSD · Match not found</string>
+<string name="illyrian_bsd_error">BSD · Request failed — fallback results</string>
+<string name="illyrian_bsd_unsupported">BSD · Not available for this sport</string>
+<string name="illyrian_bsd_loading">BSD · Loading broadcast listings…</string>
+<string name="illyrian_bsd_exact">BSD · %1$s %2$s</string>
+<string name="illyrian_bsd_alternative">BSD · %1$s %2$s · Same channel family (unconfirmed)</string>
+</resources>
