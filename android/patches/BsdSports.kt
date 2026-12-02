@@ -193,51 +193,80 @@ internal object BsdSports {
     }
 
     private val family = Regex("""(?:^| )((?:laliga|liga de campeones|dazn(?: sport| event| live)?|sky sport(?: bundesliga| news| mix| football)?|arena sport(?: premium)?|bein sport(?: max| premium)?|espn(?: plus)?|tnt sport|sport tv|premier sport|eurosport|canal sport|super sport|supersport|sportdigital|fox sport|eleven sport|polsat sport|nova sport|match sport|movistar deporte))\s*([0-9]+)(?= |$)""")
-    private val service = Regex("""\b(streaming|online platform|streaming service|app)\b""", RegexOption.IGNORE_CASE)
-    private fun norm(s: String): String {
-        val n = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFKD).replace(Regex("""\p{M}+"""), "")
-            .replace(Regex("""\bespn\s*\+"""), "espn plus")
+    private val prefix = Regex("""^\s*(?:\[|\|)?([A-Z]{2,3})\s*(?:\]|\||[:\-])\s*""", RegexOption.IGNORE_CASE)
+    private val quality = Regex("""\b(?:full hd|fhd|uhd|hd|sd|4k|1080p|720p|hevc|raw|backup|vip)\b""", RegexOption.IGNORE_CASE)
+    private val service = Regex("""\b(?:streaming|streaming service|online platform|app)\b""", RegexOption.IGNORE_CASE)
+    private val numberedService = Regex("""\b(?:sport|laliga|liga de campeones|espn)\s*\d+\b""", RegexOption.IGNORE_CASE)
+    private val dazn = Regex("""^dazn(?: (?:[0-9]+|event|events|sport|live|extra|plus|ppv))+(?: [0-9]+)?$""")
+    fun channelCountry(name: String, group: String? = null): String? =
+        country(prefix.find(name)?.groupValues?.get(1)).ifBlank { country(prefix.find(group.orEmpty())?.groupValues?.get(1)) }.takeIf { it.isNotBlank() }
+    private fun alias(raw: String): String {
+        val text = tv.own.owntv.core.live.ProviderTags.parse(raw).name
+        return Normalizer.normalize(text.lowercase(), Normalizer.Form.NFKD).replace(Regex("""\p{M}+"""), "")
+            .replace(prefix, "")
+            .replace(Regex("""\(nur während[^)]*\)"""), "")
+            .replace(quality, "")
             .replace(Regex("""\bm\s*[+.]\s*"""), "movistar ")
-            .replace(Regex("""\b(?:movistar\s+)?(?:la\s*liga|laliga)(?=\s|[0-9]|$)"""), "laliga")
-            .replace(Regex("""\bmovistar\s+liga de campeones\b"""), "liga de campeones")
-            .replace(Regex("""\bsports(?=\s|[0-9]|$)"""), "sport")
-            .replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
-        return n.replace(Regex("""\s+"""), " ")
+            .replace(Regex("""\bm\s+(?=laliga|liga de campeones)"""), "movistar ")
+            .replace(Regex("""\bsports\b"""), "sport")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .replace(Regex("""\bmovistar plus\b"""), "movistar")
+            .replace(Regex("""\bstreaming\b"""), "")
+            .replace(Regex("""\s+"""), " ").trim()
     }
-    fun terms(b: BsdHint): List<String> {
-        if (service.containsMatchIn(b.name)) return emptyList()
-        val n = norm(b.name)
-        val f = family.find(n)?.groupValues?.get(1)
-        return (f ?: n).split(' ').filter { it.length >= 2 && it.none(Char::isDigit) }.take(3)
+    private fun familyText(raw: String): String = alias(raw.replace(Regex("""^\s*(?:4K|UHD|FHD|HD)\s*[|:]\s*""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\bESPN\s*\+""", RegexOption.IGNORE_CASE), "ESPN PLUS"))
+        .replace(Regex("""\b(?:movistar )?(?:la liga|laliga)(?= |[0-9]|$)"""), "laliga")
+        .replace(Regex("""\bmovistar liga de campeones\b"""), "liga de campeones")
+    private data class Named(val hint: BsdHint, val alias: String, val family: String?, val number: Int?)
+    private fun named(h: BsdHint): Named {
+        val f = family.find(familyText(h.name))
+        return Named(h, alias(h.name), f?.groupValues?.get(1), f?.groupValues?.get(2)?.toIntOrNull())
     }
-    fun queries(b: BsdHint): List<List<String>> {
-        val words = terms(b)
-        if (words.isEmpty()) return emptyList()
-        return listOf(words, words.flatMap { if (it == "laliga") listOf("la", "liga") else if (it == "sport") listOf("sport") else listOf(it) }).distinct()
+    private fun level(h: Named, n: String, families: List<Pair<String, Int?>>, cc: String): Int {
+        val bc = country(h.hint.country)
+        if (bc.isNotBlank() && cc.isNotBlank() && bc != cc) return 0
+        val confirmed = if (bc.isNotBlank() && cc.isBlank()) 1 else 2
+        if (h.alias.isNotBlank() && h.alias == n) return confirmed
+        if (h.alias == "dazn" && bc.isNotBlank() && bc == cc && dazn.matches(n)) return 1
+        val related = families.filter { it.first == h.family }
+        if (related.any { it.second == h.number }) return confirmed
+        return if (related.isNotEmpty()) 1 else 0
     }
-    fun level(b: BsdHint, channel: String, channelCountry: String?): Int {
-        if (WatchMatcher.isSeparator(channel) || service.containsMatchIn(b.name)) return 0
-        val cc = country(channelCountry)
-        if (b.country.isNotBlank() && cc.isNotBlank() && b.country != cc) return 0
-        val a = norm(b.name)
-        val n = norm(channel)
-        val target = family.find(a)
-        if (target != null) {
-            if (target.groupValues[1] == "laliga" && n.contains("dazn") != a.contains("dazn")) return 0
-            val relatives = family.findAll(n).filter { it.groupValues[1] == target.groupValues[1] }.toList()
-            if (relatives.any { it.groupValues[2].toIntOrNull() == target.groupValues[2].toIntOrNull() }) return if (cc.isBlank() && b.country.isNotBlank()) 1 else 2
-            if (relatives.isNotEmpty()) return 1
-            if (target.groupValues[1] == "laliga" && n.contains("dazn")) return 0
-            if (target.groupValues[1] == "laliga" && Regex("""(?:^| )laliga(?: |$)""").containsMatchIn(n) && !n.contains("hypermotion")) return 1
-            return 0
+
+    // Same exact alias + numbered-family indexes as webOS: one pass over visible channels.
+    suspend fun matchChannels(
+        m: Match, hints: List<BsdHint>,
+        channels: List<tv.own.owntv.core.database.entity.ChannelEntity>,
+        groups: Map<Long, String>
+    ): List<WatchOption> {
+        val names = HashMap<String, MutableList<Named>>()
+        val families = HashMap<String, MutableList<Named>>()
+        for (h in hints) {
+            if (service.containsMatchIn(h.name) && !numberedService.containsMatchIn(h.name)) continue
+            val row = named(h)
+            if (row.alias.isNotBlank()) names.getOrPut(row.alias) { mutableListOf() }.add(row)
+            row.family?.let { families.getOrPut(it) { mutableListOf() }.add(row) }
         }
-        if (a.isBlank()) return 0
-        if (a in setOf("movistar", "movistar plus", "paramount", "disney", "apple tv", "prime video")) return 0
-        if (Regex("(?:^| )" + Regex.escape(a) + "(?: |$)").containsMatchIn(n)) {
-            if (a == "dazn" && family.containsMatchIn(n)) return 1
-            return if (cc.isBlank() && b.country.isNotBlank()) 1 else 2
+        val out = ArrayList<WatchOption>()
+        for ((i, ch) in channels.withIndex()) {
+            if (i % 128 == 0) coroutineContext.ensureActive()
+            val raw = ch.providerName ?: ch.name
+            if (WatchMatcher.isSeparator(raw) || wrongSport(m, raw)) continue
+            val cc = channelCountry(raw, groups[ch.categoryId]).orEmpty()
+            val n = alias(raw)
+            val fs = family.findAll(familyText(raw)).map { it.groupValues[1] to it.groupValues[2].toIntOrNull() }.toList()
+            val candidates = LinkedHashSet<Named>()
+            candidates.addAll(names[n].orEmpty())
+            if (dazn.matches(n)) candidates.addAll(names["dazn"].orEmpty())
+            for (f in fs) candidates.addAll(families[f.first].orEmpty())
+            val best = candidates.map { it to level(it, n, fs, cc) }.filter { it.second > 0 }
+                .sortedWith(compareByDescending<Pair<Named, Int>> { it.second }.thenBy { priority(m, it.first.hint.country) }).firstOrNull() ?: continue
+            val base = ChannelFacets.of(raw)
+            val facets = if (cc.isBlank()) base else base.copy(country = cc, language = ChannelFacets.of(cc + "| " + base.name).language ?: base.language)
+            out.add(WatchOption(ch, if (best.second == 2) WatchTier.BSD else WatchTier.LIKELY, facets = facets, bsdHint = best.first.hint))
         }
-        return 0
+        return out
     }
     private val otherSport = Regex("""\b(basketball|nba|wnba|ncaa men's basketball|ncaa womens basketball|mma|ufc|boxing|ice hockey|nhl|baseball|mlb|nfl|american football)\b""", RegexOption.IGNORE_CASE)
     fun wrongSport(m: Match, name: String): Boolean = m.sport == Sport.SOCCER && otherSport.containsMatchIn(name)
@@ -245,7 +274,7 @@ internal object BsdSports {
         val cc = country(raw)
         if (cc == "DE") return 0
         if (cc in setOf("GB", "US", "IE", "AU", "NZ", "CA")) return 1
-        val leagueCountry = mapOf("ger" to "DE", "ita" to "IT", "esp" to "ES", "eng" to "GB", "fra" to "FR", "por" to "PT", "ned" to "NL", "bel" to "BE", "tur" to "TR", "bra" to "BR", "arg" to "AR", "sco" to "GB", "cro" to "HR", "nor" to "NO", "alb" to "AL", "gre" to "GR", "pol" to "PL", "mex" to "MX")
+        val leagueCountry = mapOf("aut" to "AT", "sui" to "CH", "den" to "DK", "swe" to "SE", "usa" to "US", "ger" to "DE", "ita" to "IT", "esp" to "ES", "eng" to "GB", "fra" to "FR", "por" to "PT", "ned" to "NL", "bel" to "BE", "tur" to "TR", "bra" to "BR", "arg" to "AR", "sco" to "GB", "cro" to "HR", "nor" to "NO", "alb" to "AL", "gre" to "GR", "pol" to "PL", "mex" to "MX")
         if (cc.isNotBlank() && (cc == leagueCountry[m.leagueSlug.substringBefore('.')] || m.competitors.any { country(it.team.country) == cc })) return 2
         return 3
     }
