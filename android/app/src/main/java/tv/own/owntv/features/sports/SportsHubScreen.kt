@@ -45,6 +45,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -301,10 +303,14 @@ internal fun SportsHeader(
         Row(horizontalArrangement = Arrangement.spacedBy(26.mpx), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.sports_title), style = stageText(48, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             SportsTabs(tab, onTab, tabFocus, onTabFocus)
+            val optionsLabel = stringResource(R.string.illyrian_sports_event_options)
             tv.own.owntv.ui.stage.StageButton(
-                text = stringResource(R.string.illyrian_sports_event_options),
+                text = null,
+                icon = OwnTVIcon.SETTINGS,
+                round = true,
                 onClick = onOpenOptions,
-                modifier = Modifier.focusRequester(optionsFocus),
+                modifier = Modifier.focusRequester(optionsFocus)
+                    .semantics { contentDescription = optionsLabel },
                 height = 50.mpx,
                 textSize = 19,
             )
