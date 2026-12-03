@@ -2,7 +2,7 @@ name: Android TV APK on request
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/android-build-2.3.27']
+    branches: [main, 'codex/android-build-2.3.28']
     paths:
       - '.github/workflows/android-request.yml'
       - 'android/.build-request'

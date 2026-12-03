@@ -158,6 +158,7 @@ fun SportsMatchScreen(
 
     val sep = stringResource(R.string.content_epg_bits_separator)
     val shown = state.list.shown
+    val bsdMatches = (state.search as? ChannelSearch.Found)?.options.orEmpty().count { it.bsdHint != null }
     val zap = shown.map { it.channel }
     val play: (WatchOption) -> Unit = { o -> vm.playedFrom(m, shown, o.channel); onPlayChannel(o.channel, zap) }
     // Back from the player: focus the channel that was playing, not the first.
@@ -259,7 +260,7 @@ fun SportsMatchScreen(
                 if (state.list.total == 0) {
                     Text(
                         when (state.bsdStatus) {
-                            tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
+                            tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_playlist_count, state.bsdBroadcasts.size, bsdMatches)
                             tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
                             tv.own.owntv.core.sports.BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
                         tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
@@ -310,7 +311,7 @@ fun SportsMatchScreen(
                 FilterChips(state.filter, onOpenFilters)
                 Text(
                     when (state.bsdStatus) {
-                        tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
+                        tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_playlist_count, state.bsdBroadcasts.size, bsdMatches)
                         tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
                         tv.own.owntv.core.sports.BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
                         tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
