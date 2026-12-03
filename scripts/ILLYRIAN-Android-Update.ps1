@@ -67,6 +67,31 @@ try {
     if ($copyResult -ge 8) {
         throw "Robocopy failed (exit $copyResult). Close Android Studio and retry the update. Some files may already have been copied."
     }
+    # Android Core is an included Gradle build and needs its own SDK location.
+    $appProperties = Join-Path $ProjectDir 'android\local.properties'
+    $coreProperties = Join-Path $ProjectDir 'android-core\local.properties'
+    $sdkLine = $null
+    if (Test-Path -LiteralPath $appProperties) {
+        $sdkLine = Get-Content -LiteralPath $appProperties | Where-Object { $_ -match '^\s*sdk\.dir\s*=' } | Select-Object -Last 1
+    }
+    if (-not $sdkLine) {
+        $sdkCandidates = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT)
+        if ($env:LOCALAPPDATA) { $sdkCandidates += (Join-Path $env:LOCALAPPDATA 'Android\Sdk') }
+        $sdk = $sdkCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -First 1
+        if ($sdk) {
+            $sdkLine = 'sdk.dir=' + ($sdk.Replace('\', '/'))
+            Add-Content -LiteralPath $appProperties -Value $sdkLine
+        }
+    }
+    if ($sdkLine) {
+        $coreLines = @()
+        if (Test-Path -LiteralPath $coreProperties) {
+            $coreLines = @(Get-Content -LiteralPath $coreProperties | Where-Object { $_ -notmatch '^\s*sdk\.dir\s*=' })
+        }
+        Set-Content -LiteralPath $coreProperties -Value ($coreLines + $sdkLine)
+    } else {
+        Write-Warning 'Android SDK location missing. Configure it before syncing the app and Android Core.'
+    }
     Copy-Item -LiteralPath (Join-Path $stage '.illyrian-local-ready') -Destination $ProjectDir -Force
 
     Write-Host 'READY FOR ANDROID STUDIO' -ForegroundColor Green
