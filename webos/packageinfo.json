@@ -1,6 +1,6 @@
 {
   "id": "tv.own.owntv.webos.community",
-  "version": "2.3.34",
+  "version": "2.3.35",
   "app": "tv.own.owntv.webos.community",
   "services": [
     "tv.own.owntv.webos.community.service"
