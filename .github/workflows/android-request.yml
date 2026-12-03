@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: illyrian-android-on-request
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   android-tv:
     if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Request Android APK build ') }}
