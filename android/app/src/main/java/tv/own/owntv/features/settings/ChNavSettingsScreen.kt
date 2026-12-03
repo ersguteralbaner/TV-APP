@@ -98,7 +98,7 @@ fun ChNavSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             ),
         )
 
-        val sorted = bindings.sortedWith(compareBy<RemoteShortcutBinding> { it.keyCode }.thenBy { it.press.ordinal })
+        val sorted = bindings.filterNot { it.action == RemoteShortcutAction.OPEN_DOWNLOADS }.sortedWith(compareBy<RemoteShortcutBinding> { it.keyCode }.thenBy { it.press.ordinal })
         StageSettingsHeading(stringResource(R.string.settings_remote_shortcuts_assignments), sorted.size)
         val separator = dotSeparator()
         sorted.forEach { binding ->
@@ -214,7 +214,7 @@ fun ChNavSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onDismiss = { dialog = ChNavDialog.NONE },
         )
         ChNavDialog.ACTION -> pendingBinding?.let { binding ->
-            val actionOptions = RemoteShortcutAction.entries.map { it.name to remoteActionLabel(it) }
+            val actionOptions = RemoteShortcutAction.entries.filterNot { it == RemoteShortcutAction.OPEN_DOWNLOADS }.map { it.name to remoteActionLabel(it) }
             PickerDialog(
                 title = stringResource(R.string.settings_remote_shortcuts_choose_action),
                 options = if (editingExisting) listOf(String() to stringResource(R.string.common_delete)) + actionOptions else actionOptions,
@@ -222,7 +222,7 @@ fun ChNavSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 searchable = true,
                 leadingIcons = buildMap {
                     if (editingExisting) put(String(), OwnTVIcon.CLOSE)
-                    RemoteShortcutAction.entries.forEach { put(it.name, remoteActionIcon(it)) }
+                    RemoteShortcutAction.entries.filterNot { it == RemoteShortcutAction.OPEN_DOWNLOADS }.forEach { put(it.name, remoteActionIcon(it)) }
                 },
                 onSelect = { value ->
                     if (value.isEmpty()) vm.removeRemoteShortcutBinding(binding.keyCode, binding.press)

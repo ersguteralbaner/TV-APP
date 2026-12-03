@@ -3,4 +3,6 @@
     <string name="content_search_channels">Kanäle suchen…</string>
     <string name="content_search_movies">Filme suchen…</string>
     <string name="content_search_series">Serien suchen…</string>
+    <string name="illyrian_settings_group_watching">Wiedergabe</string>
+    <string name="illyrian_sports_event_options">Sport-Events einstellen</string>
 </resources>

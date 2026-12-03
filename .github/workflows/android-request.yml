@@ -230,6 +230,7 @@ jobs:
             sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
           fi
           python3 android/patches/apply_sports.py
+          python3 android/patches/remove_media_capture.py
           python3 -c 'import PIL' || python3 -m pip install Pillow==11.3.0
           python3 android/patches/apply_branding.py
           echo "owntv.corePath=$PWD/android-core" >> android/gradle.properties

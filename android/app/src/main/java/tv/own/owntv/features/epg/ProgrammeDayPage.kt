@@ -83,13 +83,13 @@ internal fun openingIndex(list: List<EpgProgrammeEntity>, wantedStartMs: Long?, 
     return 0
 }
 
-internal enum class PageAction { WATCH, WATCH_FROM_START, RECORD, RECORD_SERIES, RECORD_FROM_CATCHUP, REMIND }
+internal enum class PageAction { WATCH, WATCH_FROM_START, REMIND }
 
 /** The buttons an open programme shows, by where it sits; ones the channel cannot do are dimmed, not hidden. */
 internal fun pageActions(time: ProgrammeTime): List<PageAction> = when (time) {
-    ProgrammeTime.PAST -> listOf(PageAction.WATCH_FROM_START, PageAction.RECORD_FROM_CATCHUP)
-    ProgrammeTime.NOW -> listOf(PageAction.WATCH, PageAction.WATCH_FROM_START, PageAction.RECORD, PageAction.RECORD_SERIES)
-    ProgrammeTime.LATER -> listOf(PageAction.REMIND, PageAction.RECORD, PageAction.RECORD_SERIES)
+    ProgrammeTime.PAST -> listOf(PageAction.WATCH_FROM_START)
+    ProgrammeTime.NOW -> listOf(PageAction.WATCH, PageAction.WATCH_FROM_START)
+    ProgrammeTime.LATER -> listOf(PageAction.REMIND)
 }
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
@@ -344,16 +344,13 @@ private fun OpenProgramme(
         when (kind) {
             PageAction.WATCH -> Triple(stringResource(R.string.content_epg_watch_channel), true, actions.onWatchChannel)
             PageAction.WATCH_FROM_START -> Triple(stringResource(R.string.content_epg_watch_start), actions.onWatchFromStart != null, { actions.onWatchFromStart?.invoke(); Unit })
-            PageAction.RECORD -> Triple(actions.recordLabel, actions.onRecord != null, { actions.onRecord?.invoke(); Unit })
-            PageAction.RECORD_SERIES -> Triple(stringResource(R.string.recording_record_series), actions.onSeries != null, { actions.onSeries?.invoke(); Unit })
-            PageAction.RECORD_FROM_CATCHUP -> Triple(stringResource(R.string.recording_from_archive), actions.onRecordFromCatchup != null, { actions.onRecordFromCatchup?.invoke(); Unit })
             PageAction.REMIND -> Triple(
                 stringResource(if (actions.reminderSet) R.string.content_reminder_set else R.string.content_remind_me),
                 actions.onReminder != null, { actions.onReminder?.invoke(); Unit },
             )
         }
     }
-    val checked = pageActions(time).map { (it == PageAction.REMIND && actions.reminderSet) || (it == PageAction.RECORD_SERIES && actions.seriesActive) }
+    val checked = pageActions(time).map { (it == PageAction.REMIND && actions.reminderSet) }
     // Read at the moment OK is pressed: after Record the same button stops, and must not record twice.
     val latest = androidx.compose.runtime.rememberUpdatedState(buttons)
     LaunchedEffect(buttons.size) {

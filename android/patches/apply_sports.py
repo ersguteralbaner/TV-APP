@@ -12,7 +12,7 @@ def edit(name, pairs):
         assert old in s, (name, old)
         s = s.replace(old, new)
     p.write_text(s)
-    changed.add(p.relative_to(core).as_posix())
+    changed.add(p.resolve().relative_to(core.resolve()).as_posix())
 
 p = base / 'BsdSports.kt'
 shutil.copyfile('android/patches/BsdSports.kt', p)
@@ -89,6 +89,17 @@ edit('WatchFilter.kt', [
     ('it.tier != WatchTier.LIKELY }', 'it.tier != WatchTier.LIKELY || it.bsdHint != null }'),
     ('languages = config.preferredLanguages(appLanguage).let { if (it.isEmpty()) it else it + UNKNOWN },', 'languages = if (config.rememberFilters) config.preferredLanguages(appLanguage).let { if (it.isEmpty()) it else it + UNKNOWN } else emptySet(),'),
     ('val order = compareBy<WatchOption>({ it.tier.ordinal }, ::prefIndex)', 'val order = watchOrder().thenBy(::prefIndex)'),
+])
+
+# Preselect the curated football leagues for profiles without sports settings.
+edit('SportsConfig.kt', [
+    ('            if (raw.isNullOrBlank()) return SportsConfig()', '''            if (raw.isNullOrBlank()) return SportsConfig(
+                leagues = SportsCatalog.leagues.filter { it.sport == Sport.SOCCER }.map { it.key },
+            )'''),
+])
+edit('../settings/SettingsRepository.kt', [
+    ('            if (next == tv.own.owntv.core.sports.SportsConfig()) prefs.remove(key) else prefs[key] = next.toJson().toString()',
+     '            prefs[key] = next.toJson().toString()'),
 ])
 
 # Retain the translation gate. Explicitly classify only the newly added technical literals

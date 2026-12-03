@@ -64,7 +64,7 @@ import tv.own.owntv.R
 import tv.own.owntv.core.i18n.SupportedLocales
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.update.UpdateManager
-import tv.own.owntv.features.downloads.recordingWhen
+import tv.own.owntv.features.epg.guideDateTime
 import tv.own.owntv.features.home.ChannelPlate
 import tv.own.owntv.features.home.OnNowCard
 import tv.own.owntv.features.home.timeLeftText
@@ -218,7 +218,7 @@ private val SettingsCards = listOf(
     SettingsGroupCard(OwnTVIcon.EXPAND, R.string.settings_vp_cat_picture, R.string.settings_card_picture, 9),
     SettingsGroupCard(OwnTVIcon.HEADPHONES, R.string.settings_group_sound_subtitles, R.string.settings_card_sound, 12),
     SettingsGroupCard(OwnTVIcon.LIVE_TV, R.string.settings_live_tv, R.string.settings_card_live, 12),
-    SettingsGroupCard(OwnTVIcon.REC, R.string.settings_group_watching_recording, R.string.settings_card_watching, 11),
+    SettingsGroupCard(OwnTVIcon.PLAY, R.string.illyrian_settings_group_watching, R.string.settings_card_watching, 11),
     SettingsGroupCard(OwnTVIcon.INFO, R.string.settings_group_app, R.string.settings_card_app, 10),
 )
 
@@ -487,11 +487,11 @@ internal fun HistoryPage(
                     else -> null
                 }
                 val line = when (e.type) {
-                    MediaType.LIVE -> listOf(stringResource(R.string.common_nav_live_tv), recordingWhen(e.watchedAt))
-                    MediaType.MOVIE -> listOfNotNull(stringResource(R.string.search_movie), e.year?.toString(), recordingWhen(e.watchedAt), left)
+                    MediaType.LIVE -> listOf(stringResource(R.string.common_nav_live_tv), guideDateTime(e.watchedAt))
+                    MediaType.MOVIE -> listOfNotNull(stringResource(R.string.search_movie), e.year?.toString(), guideDateTime(e.watchedAt), left)
                     else -> listOfNotNull(
                         e.episode?.let { ep -> stringResource(R.string.content_season_episode, ep.seasonNumber, ep.episodeNumber) + (ep.name.takeIf { it.isNotBlank() }?.let { " $it" } ?: "") },
-                        recordingWhen(e.watchedAt), left,
+                        guideDateTime(e.watchedAt), left,
                     )
                 }.joinToString(sep)
                 StageActionRow(
@@ -660,7 +660,7 @@ internal fun AboutPage(vm: MoreCountsViewModel, entry: FocusRequester, onOpenLan
                 }
                 Text(
                     listOfNotNull(
-                        checkedAt?.let { stringResource(R.string.more_about_checked, recordingWhen(it)) },
+                        checkedAt?.let { stringResource(R.string.more_about_checked, guideDateTime(it)) },
                         stringResource(R.string.more_about_license),
                     ).joinToString(sep),
                     style = stageText(17, 500), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,

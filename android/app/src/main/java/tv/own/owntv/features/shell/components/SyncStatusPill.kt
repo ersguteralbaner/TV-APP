@@ -13,13 +13,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
-import androidx.tv.material3.Text
-import tv.own.owntv.core.download.DownloadActivityTracker
-import tv.own.owntv.core.recording.RecordingActivityTracker
 import tv.own.owntv.core.sync.EpgActivityTracker
 import tv.own.owntv.core.sync.SyncActivityTracker
 import tv.own.owntv.core.sync.TrendingActivityTracker
+import org.koin.compose.koinInject
+import androidx.tv.material3.Text
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,14 +57,10 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
     val catalogTracker: SyncActivityTracker = koinInject()
     val epgTracker: EpgActivityTracker = koinInject()
     val trendingTracker: TrendingActivityTracker = koinInject()
-    val downloadTracker: DownloadActivityTracker = koinInject()
-    val recordingTracker: RecordingActivityTracker = koinInject()
     val connectivity: ConnectivityObserver = koinInject()
     val activeCatalog by catalogTracker.active.collectAsStateWithLifecycle()
     val activeEpg by epgTracker.active.collectAsStateWithLifecycle()
     val activeTrending by trendingTracker.active.collectAsStateWithLifecycle()
-    val activeDownload by downloadTracker.active.collectAsStateWithLifecycle()
-    val activeRecordings by recordingTracker.active.collectAsStateWithLifecycle()
     val lastCompleted by catalogTracker.lastCompleted.collectAsStateWithLifecycle()
     val lastTrendingCompleted by trendingTracker.lastCompleted.collectAsStateWithLifecycle()
     val sportsTracker: tv.own.owntv.core.sports.SportsActivityTracker = koinInject()
@@ -83,7 +77,6 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
             sportsFailed = false
         }
     }
-    val named = rememberPillNamedTitles(downloadTracker, recordingTracker)
 
 
     val completedQueue = remember { mutableStateListOf<SyncActivityTracker.CompletedSync>() }
@@ -91,7 +84,7 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
     var currentTrendingCompleted by remember { mutableStateOf<TrendingActivityTracker.CompletedBuild?>(null) }
 
     val anyActive = activeCatalog.isNotEmpty() || activeEpg.isNotEmpty() || activeTrending.isNotEmpty() ||
-        activeDownload != null || activeRecordings.isNotEmpty() || sportsRebuild is tv.own.owntv.core.sports.RebuildState.Running
+        sportsRebuild is tv.own.owntv.core.sports.RebuildState.Running
 
     LaunchedEffect(lastCompleted) {
         val completed = lastCompleted ?: return@LaunchedEffect
@@ -139,8 +132,6 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
         // collapsed into "+N more" can be watched again in a minute, a programme that is being
         // recorded cannot. Then downloads, which are deliberately started and time-limited. Then the
         // background syncs, which are the ones that can afford to be hidden.
-        activeRecordings.values.sortedBy { it.id }.forEach { add(SyncLine.Recording(it, it.id in named.recordings)) }
-        activeDownload?.let { add(SyncLine.Download(it, it.id in named.downloads)) }
         activeCatalog.values.sortedBy { it.sourceId }.forEach { add(SyncLine.Catalog(it)) }
         activeTrending.values.sortedBy { it.sourceId }.forEach {
             add(SyncLine.Trending(it))
@@ -234,8 +225,6 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
 private sealed interface SyncLine {
     data class Catalog(val sync: SyncActivityTracker.ActiveSync) : SyncLine
     /** [named]: the title may show; false while its category is locked and sealed. */
-    data class Download(val download: DownloadActivityTracker.ActiveDownload, val named: Boolean) : SyncLine
-    data class Recording(val recording: tv.own.owntv.core.recording.RecordingProgress, val named: Boolean) : SyncLine
     data class Trending(val build: TrendingActivityTracker.ActiveBuild) : SyncLine
     data class TrendingDetail(val build: TrendingActivityTracker.ActiveBuild) : SyncLine
     data class Epg(val sync: EpgActivityTracker.ActiveEpgSync) : SyncLine
@@ -275,20 +264,6 @@ private fun SyncLine.text(): String = when (this) {
     // a percentage of.
     // With the size as it grows: a recording has no total to count towards, so the bytes already
     // written are the only sign it is moving rather than stuck.
-    is SyncLine.Recording -> listOfNotNull(
-        if (named) stringResource(R.string.recording_pill_line, recording.title) else stringResource(R.string.recording_pill_line_locked),
-        recording.bytes.takeIf { it > 0 }
-            ?.let { stringResource(R.string.common_size_mb, recordingSizeMb(it)) },
-    ).joinToString(stringResource(R.string.content_epg_bits_separator))
-    is SyncLine.Download -> {
-        val percent = download.progress?.let { (it * 100).toInt() }
-        when {
-            percent == null -> if (named) stringResource(R.string.sync_status_download, download.title)
-                else stringResource(R.string.sync_status_download_locked)
-            named -> stringResource(R.string.sync_status_download_with_progress, download.title, percent)
-            else -> stringResource(R.string.sync_status_download_locked_with_progress, percent)
-        }
-    }
     is SyncLine.Trending -> when (build.stage) {
         TrendingActivityTracker.Stage.STARTING -> stringResource(R.string.sync_status_trending_starting, build.sourceName)
         TrendingActivityTracker.Stage.RECEIVED -> pluralStringResource(
@@ -401,10 +376,3 @@ private fun trendingCompletedDetailLine(completed: TrendingActivityTracker.Compl
 
 /** Beyond this many concurrent syncs the pill summarises the rest, rather than covering the screen. */
 private const val MAX_ROWS = 4
-
-/** Megabytes to one decimal, formatted for the locale. */
-private fun recordingSizeMb(bytes: Long): String =
-    java.text.NumberFormat.getNumberInstance().apply {
-        minimumFractionDigits = 1
-        maximumFractionDigits = 1
-    }.format(bytes / 1_048_576.0)

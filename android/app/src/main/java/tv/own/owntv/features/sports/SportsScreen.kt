@@ -83,6 +83,26 @@ fun SportsScreen(
     // Each tab draws its own header, so after a switch the new header's open tab takes focus.
     val tab by vm.tab.collectAsStateWithLifecycle()
     val tabFocus = remember { FocusRequester() }
+    val optionsFocus = remember { FocusRequester() }
+    var showOptions by remember { mutableStateOf(false) }
+    var returnToOptions by remember { mutableStateOf(false) }
+    val openOptions = { returnToOptions = true; showOptions = true }
+    if (showOptions) {
+        SportsSettingsScreen(
+            onBack = { showOptions = false },
+            onOpenTeam = {},
+            modifier = modifier,
+            startWithLeagues = true,
+        )
+        return
+    }
+    LaunchedEffect(showOptions) {
+        if (returnToOptions) {
+            withFrameNanos { }
+            runCatching { optionsFocus.requestFocus() }
+            returnToOptions = false
+        }
+    }
     var focusTabs by remember { mutableIntStateOf(0) }
     val openLeague: (String) -> Unit = { key ->
         stack.clear()
@@ -154,6 +174,8 @@ fun SportsScreen(
             SportsTab.SCORES -> SportsHubScreen(
                 vm = vm,
                 onTab = onTab,
+                onOpenOptions = openOptions,
+                optionsFocus = optionsFocus,
                 tabFocus = tabFocus,
                 onOpenMatch = open,
                 onOpenTeam = openTeam,
@@ -166,7 +188,7 @@ fun SportsScreen(
             )
             SportsTab.CALENDAR -> SportsCalendarScreen(
                 vm = vm,
-                frame = TabFrame(tab, onTab, tabFocus, onChildFocused, onEntryHook, contentStart, active),
+                frame = TabFrame(tab, onTab, tabFocus, onChildFocused, onEntryHook, contentStart, active, openOptions, optionsFocus),
                 onOpenMatch = open,
                 onOpenTeam = openTeam,
                 onOpenLeague = openLeague,
@@ -175,7 +197,7 @@ fun SportsScreen(
             )
             SportsTab.LEAGUES -> SportsLeaguesScreen(
                 vm = vm,
-                frame = TabFrame(tab, onTab, tabFocus, onChildFocused, onEntryHook, contentStart, active),
+                frame = TabFrame(tab, onTab, tabFocus, onChildFocused, onEntryHook, contentStart, active, openOptions, optionsFocus),
                 onOpenMatch = open,
                 onOpenTeam = openTeam,
                 restoreKey = lastKey,
@@ -203,6 +225,8 @@ internal class TabFrame(
     val onEntryHook: (((() -> Boolean)?) -> Unit)?,
     val contentStart: Dp,
     val active: Boolean,
+    val onOpenOptions: () -> Unit,
+    val optionsFocus: FocusRequester,
 )
 
 /**
@@ -230,7 +254,7 @@ internal fun SportsTabFrame(
     }
     Box(modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) frame.onChildFocused() }) {
         Column(Modifier.fillMaxSize().focusGroup().padding(top = 39.mpx)) {
-            SportsHeader(frame.tab, frame.onTab, frame.tabFocus, { tabFocused = it }, Modifier.padding(start = frame.contentStart, end = 360.mpx)) {
+            SportsHeader(frame.tab, frame.onTab, frame.tabFocus, { tabFocused = it }, Modifier.padding(start = frame.contentStart, end = 360.mpx), frame.onOpenOptions, frame.optionsFocus) {
                 subtitle()
             }
             SportsChipRows(vm, filter, frame.contentStart, frame.tabFocus, chipFocus)
