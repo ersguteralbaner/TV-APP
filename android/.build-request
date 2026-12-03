@@ -10,3 +10,5 @@ Retry Android 2.3.19 after startup animation literal and state fixes.
 Android 2.3.20: BSD event lookup parity, channel aliases, diagnostics.
 
 Android 2.3.23: all-country BSD pagination, partial results, cancellable requests, country-first EPG ranking, grouped searches.
+
+Request Android TV 2.3.24 StandardDebug from main.
