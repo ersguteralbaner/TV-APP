@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
@@ -111,6 +112,7 @@ data class HomeUiState(
      * thereafter (refreshes don't blank it again).
      */
     val isLoading: Boolean = true,
+    val profileId: Long? = null,
 )
 
 /** What the shared top-bar Continue chip points at. */
@@ -152,6 +154,28 @@ class HomeViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    internal val vodPreviewScope: StateFlow<Triple<Long, Boolean, String>?> =
+        combine(settings.activeProfileId, settings.metadataConfigFlow) { profileId, config ->
+            Triple(profileId, config.enabled, config.resolvedLanguage)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private var vodPreviewCacheKey: Pair<Triple<Long, Boolean, String>?, Int?>? = null
+    private var vodPreviewCache: HomeVodPreviewCache? = null
+    internal var lastVodSelection: Pair<Long, HomeVodItem>? = null
+
+    internal fun vodPreviews(
+        context: android.content.Context,
+        scope: Triple<Long, Boolean, String>?,
+        logoInk: Int?,
+    ): HomeVodPreviewCache {
+        val key = scope to logoInk
+        val cached = vodPreviewCache
+        if (vodPreviewCacheKey == key && cached != null) return cached
+        return HomeVodPreviewCache(context, this, logoInk).also {
+            vodPreviewCacheKey = key
+            vodPreviewCache = it
+        }
+    }
 
     /**
      * Single entry point for "rebuild the Home rails". Every trigger goes through here rather than
@@ -262,11 +286,11 @@ class HomeViewModel(
         _uiState.value = _uiState.value.copy(activeHeroIndex = index)
     }
 
-    fun navigateTrending(index: Int) {
+    fun navigateTrending(index: Int, loadExtras: Boolean = true) {
         val items = _uiState.value.trendingItems
         if (index !in items.indices) return
         _uiState.value = _uiState.value.copy(activeTrendingIndex = index)
-        resolveTrendingExtras(items[index])
+        if (loadExtras) resolveTrendingExtras(items[index])
     }
 
     /** Titles stored so far while one of this profile's playlists still loads after setup; 0 once none does. */
@@ -329,7 +353,7 @@ class HomeViewModel(
                         .orEmpty()
                     TrendingExtras(
                         genres = genres,
-                        versions = runCatching { versionCount(item) }.getOrDefault(1),
+                        versions = runCatching { versionCount(item.vodItem) }.getOrDefault(1),
                         logoUrl = MetadataImages.logo(cache?.logoPath),
                         cast = tv.own.owntv.core.metadata.MetadataCast.parse(cache?.castJson).take(6),
                     )
@@ -345,11 +369,11 @@ class HomeViewModel(
      * Entries of the same title (same title signature, the year within one where both have one) across
      * the playlists the section is showing — what "All versions" then lists.
      */
-    private suspend fun versionCount(item: TrendingHomeItem): Int {
+    private suspend fun versionCount(item: HomeVodItem): Int {
         val pid = currentProfileId() ?: return 1
         val (type, signature, year) = when (item) {
-            is TrendingHomeItem.Movie -> Triple(MediaType.MOVIE, item.movie.titleSignature, item.movie.parsedYear)
-            is TrendingHomeItem.Series -> Triple(MediaType.SERIES, item.series.titleSignature, item.series.parsedYear)
+            is HomeVodItem.Movie -> Triple(MediaType.MOVIE, item.entity.titleSignature, item.entity.parsedYear)
+            is HomeVodItem.Series -> Triple(MediaType.SERIES, item.entity.titleSignature, item.entity.parsedYear)
         }
         if (signature.isBlank()) return 1
         val sources = tv.own.owntv.core.repository.activeSourceIds(settings, sourceDao, pid, type)
@@ -452,6 +476,7 @@ class HomeViewModel(
             recentGuide = data.recentGuide,
             favoriteGuide = data.favoriteGuide,
             isLoading = false,
+            profileId = profileId,
         )
         tv.own.owntv.core.util.Perf.stamp("home-data")
         _uiState.value.trendingItems.getOrNull(_uiState.value.activeTrendingIndex)?.let(::resolveTrendingExtras)
@@ -490,6 +515,29 @@ class HomeViewModel(
 
     suspend fun focusedMovieMetadata(movie: MovieEntity): MetadataCacheEntity? = withContext(Dispatchers.IO) { metadata.resolveMovie(movie) }
     suspend fun focusedSeriesMetadata(series: SeriesEntity): MetadataCacheEntity? = withContext(Dispatchers.IO) { metadata.resolveSeries(series) }
+    internal suspend fun homeVodDetails(item: HomeVodItem, trending: TrendingHomeItem?): HomeVodDetails =
+        withContext(Dispatchers.IO) {
+            val cache = try {
+                if (trending != null) resolveTrendingDetails(trending).cache
+                else when (item) {
+                    is HomeVodItem.Movie -> metadata.resolveMovie(item.entity)
+                    is HomeVodItem.Series -> metadata.resolveSeries(item.entity)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val versions = try {
+                versionCount(item)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                1
+            }
+            HomeVodDetails(cache, versions)
+        }
+
     private fun resolveHeroMetadata(index: Int) {
         val item = _uiState.value.heroItems.getOrNull(index) ?: return
         if (item is HeroItem.LiveHero) return

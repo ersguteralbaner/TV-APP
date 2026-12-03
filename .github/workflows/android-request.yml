@@ -113,6 +113,15 @@ jobs:
                   assert old in s, relative + ': ' + old
                   s = s.replace(old, new)
               p.write_text(s)
+          # Resolve wrapped playlist tags such as |EN| before searching TMDB.
+          replace_checked('metadata/TitleNormalizer.kt', [
+              (r'^\s*[A-Z0-9+]{1,8}\s*[|:]\s*', r'^\s*(?:\|\s*[A-Z0-9+]{1,8}\s*\||[A-Z0-9+]{1,8}\s*[|:])\s*'),
+          ])
+          replace_checked('metadata/MetadataRepository.kt', [
+              ('* 2 = a trailing " - CAM" (and kin) stripped from the search title.',
+               '* 2 = trailing release tags stripped; 3 = wrapped playlist prefixes stripped.'),
+              ('MATCH_HEURISTICS_VERSION = 2', 'MATCH_HEURISTICS_VERSION = 3'),
+          ])
           replace_checked('trending/TrendingMatcher.kt', [
               ('MAX_PER_MEDIA_TYPE = 10', 'MAX_PER_MEDIA_TYPE = 20'),
               ('MAX_TOTAL = 10', 'MAX_TOTAL = 40'),
