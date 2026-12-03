@@ -56,3 +56,13 @@ entry = "            if (hasMovies || hasSeries) add(DOWNLOADS)\n"
 if entry not in text:
     raise ValueError(f"{navigation}: expected download capability")
 navigation.write_text(text.replace(entry, "").replace("SERIES, DOWNLOADS, EPG", "SERIES, EPG"))
+
+
+# Remove the reviewed action keys that the menu patch deleted.
+safe_literals = Path("android-core/tools/i18n/safe_literals.txt")
+lines = safe_literals.read_text(encoding="utf-8").splitlines(keepends=True)
+removed = {"record", "schedule_record"}
+safe_literals.write_text("".join(
+    line for line in lines
+    if not any(line.rstrip("\n").endswith(f"ContentMenus.kt\t{action}") for action in removed)
+), encoding="utf-8")

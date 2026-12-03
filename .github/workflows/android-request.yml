@@ -114,9 +114,14 @@ jobs:
                   s = s.replace(old, new)
               p.write_text(s)
           # Resolve wrapped playlist tags such as |EN| before searching TMDB.
-          replace_checked('metadata/TitleNormalizer.kt', [
-              (r'^\s*[A-Z0-9+]{1,8}\s*[|:]\s*', r'^\s*(?:\|\s*[A-Z0-9+]{1,8}\s*\||[A-Z0-9+]{1,8}\s*[|:])\s*'),
-          ])
+          old_prefix = r'^\s*[A-Z0-9+]{1,8}\s*[|:]\s*'
+          new_prefix = r'^\s*(?:\|\s*[A-Z0-9+]{1,8}\s*\||[A-Z0-9+]{1,8}\s*[|:])\s*'
+          replace_checked('metadata/TitleNormalizer.kt', [(old_prefix, new_prefix)])
+          inventory = manifest.read_text()
+          def prefix_literal(pattern):
+              return 'TitleNormalizer.kt\t' + pattern.replace(chr(92), chr(92) * 2) + '\n'
+          assert inventory.count(prefix_literal(old_prefix)) == 1
+          manifest.write_text(inventory.replace(prefix_literal(old_prefix), prefix_literal(new_prefix)))
           replace_checked('metadata/MetadataRepository.kt', [
               ('* 2 = a trailing " - CAM" (and kin) stripped from the search title.',
                '* 2 = trailing release tags stripped; 3 = wrapped playlist prefixes stripped.'),

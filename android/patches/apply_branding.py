@@ -119,3 +119,8 @@ new_accent = '''val customAccent: Flow<String> = prefsFlow { prefs ->
     }'''
 assert settings_text.count(old_accent) == 1
 settings.write_text(settings_text.replace(old_accent, new_accent))
+
+
+safe_literals = Path("android-core/tools/i18n/safe_literals.txt")
+with safe_literals.open("a", encoding="utf-8") as inventory:
+    inventory.write("1\ttechnical\tcore/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt\t#C71042\n")
