@@ -101,6 +101,8 @@ fun SportsHubScreen(
     vm: SportsViewModel,
     onTab: (SportsTab) -> Unit,
     tabFocus: FocusRequester,
+    onOpenOptions: () -> Unit,
+    optionsFocus: FocusRequester,
     onOpenMatch: (Match) -> Unit,
     onOpenTeam: (TeamRef) -> Unit,
     onPlayChannel: (ChannelEntity, List<ChannelEntity>) -> Unit,
@@ -163,7 +165,7 @@ fun SportsHubScreen(
             // The header and the chips are one item, so the tabs are always composed when ▲ leaves the chips.
             item(key = "head") {
                 Column {
-                    SportsHeader(SportsTab.SCORES, onTab, tabFocus, { tabFocused = it }, Modifier.padding(start = contentStart, end = 360.mpx)) {
+                    SportsHeader(SportsTab.SCORES, onTab, tabFocus, { tabFocused = it }, Modifier.padding(start = contentStart, end = 360.mpx), onOpenOptions, optionsFocus) {
                         HubSubtitle(today.filter { it.passes() })
                         if (state.board.paused) {
                             Spacer(Modifier.height(6.mpx))
@@ -291,12 +293,21 @@ internal fun SportsHeader(
     tabFocus: FocusRequester,
     onTabFocus: (SportsTab?) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenOptions: () -> Unit,
+    optionsFocus: FocusRequester,
     subtitle: @Composable () -> Unit,
 ) {
     Column(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(26.mpx), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.sports_title), style = stageText(48, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             SportsTabs(tab, onTab, tabFocus, onTabFocus)
+            tv.own.owntv.ui.stage.StageButton(
+                text = stringResource(R.string.illyrian_sports_event_options),
+                onClick = onOpenOptions,
+                modifier = Modifier.focusRequester(optionsFocus),
+                height = 50.mpx,
+                textSize = 19,
+            )
         }
         Spacer(Modifier.height(9.mpx))
         subtitle()

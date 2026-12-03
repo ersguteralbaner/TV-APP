@@ -63,10 +63,11 @@ fun SportsSettingsScreen(
     onOpenTeam: (FollowedTeam) -> Unit,
     modifier: Modifier = Modifier,
     vm: SportsSettingsViewModel = koinViewModel(),
+    startWithLeagues: Boolean = false,
 ) {
     val c by vm.config.collectAsStateWithLifecycle()
     val shown by vm.shownInMenu.collectAsStateWithLifecycle()
-    var page by rememberSaveable { mutableStateOf(SportsSettingsPage.MAIN) }
+    var page by rememberSaveable(startWithLeagues) { mutableStateOf(if (startWithLeagues) SportsSettingsPage.LEAGUES else SportsSettingsPage.MAIN) }
     val title = stringResource(R.string.sports_title)
     val settings = stringResource(R.string.common_nav_settings)
     val main = { page = SportsSettingsPage.MAIN }
@@ -88,7 +89,7 @@ fun SportsSettingsScreen(
             parents = listOf(settings, title),
             title = stringResource(page.titleRes),
             count = "",
-            onBack = main, modifier = modifier, rowsFocus = rowsFocus,
+            onBack = if (startWithLeagues) onBack else main, modifier = modifier, rowsFocus = rowsFocus,
             list = { pos -> LeaguePicker(vm, c, rowsFocus, pos) },
         )
         else -> StageFullPage(

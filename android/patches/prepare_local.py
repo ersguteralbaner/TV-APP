@@ -57,7 +57,7 @@ if sdk:
 else:
     print("Android SDK not located; Android Studio can configure it.")
 
-for patch in ("apply_sports.py", "apply_branding.py"):
+for patch in ("apply_sports.py", "remove_media_capture.py", "apply_branding.py"):
     subprocess.run([sys.executable, str(root / "android/patches" / patch)], cwd=root, check=True)
 
 # Relative composite-build path remains correct after the staging folder is moved.

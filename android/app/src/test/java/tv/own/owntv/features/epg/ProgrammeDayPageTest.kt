@@ -48,8 +48,8 @@ class ProgrammeDayPageTest {
 
     @Test
     fun `buttons by where the programme sits`() {
-        assertEquals(listOf(PageAction.WATCH_FROM_START, PageAction.RECORD_FROM_CATCHUP), pageActions(ProgrammeTime.PAST))
-        assertEquals(listOf(PageAction.WATCH, PageAction.WATCH_FROM_START, PageAction.RECORD, PageAction.RECORD_SERIES), pageActions(ProgrammeTime.NOW))
-        assertEquals(listOf(PageAction.REMIND, PageAction.RECORD, PageAction.RECORD_SERIES), pageActions(ProgrammeTime.LATER))
+        assertEquals(listOf(PageAction.WATCH_FROM_START), pageActions(ProgrammeTime.PAST))
+        assertEquals(listOf(PageAction.WATCH, PageAction.WATCH_FROM_START), pageActions(ProgrammeTime.NOW))
+        assertEquals(listOf(PageAction.REMIND), pageActions(ProgrammeTime.LATER))
     }
 }
