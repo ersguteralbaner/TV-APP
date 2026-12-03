@@ -109,3 +109,13 @@ for name in ('owntv_notification','owntv_icon_monochrome'):
 assert 'ILLYRIAN IPTV beenden?' in (core / 'res/values-de/strings_content.xml').read_text(encoding='utf-8')
 assert count > 100 and images > 30, (count, images)
 print('Branding resources:', count, 'text entries;', images, 'images')
+
+# Use the branded accent only when the user has not selected a custom colour or preset.
+settings = core / 'java/tv/own/owntv/core/settings/SettingsRepository.kt'
+settings_text = settings.read_text()
+old_accent = 'val customAccent: Flow<String> = prefsFlow { it[Keys.ACCENT_CUSTOM] ?: "" }'
+new_accent = '''val customAccent: Flow<String> = prefsFlow { prefs ->
+        prefs[Keys.ACCENT_CUSTOM] ?: if (prefs[Keys.ACCENT] == null) "#C71042" else ""
+    }'''
+assert settings_text.count(old_accent) == 1
+settings.write_text(settings_text.replace(old_accent, new_accent))
