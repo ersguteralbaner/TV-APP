@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -45,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,6 +57,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -62,6 +65,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -73,6 +77,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import tv.own.owntv.R
@@ -111,6 +118,7 @@ import tv.own.owntv.ui.stage.StagePoster
 import tv.own.owntv.ui.stage.StageStill
 import tv.own.owntv.ui.stage.StageSurface
 import tv.own.owntv.ui.stage.StageTag
+import tv.own.owntv.ui.theme.LocalStagePalette
 import tv.own.owntv.ui.theme.StageColors
 import tv.own.owntv.ui.theme.dissolveEdges
 import tv.own.owntv.ui.theme.mpx
@@ -172,26 +180,66 @@ fun HomeScreen(
     sportsVm: tv.own.owntv.features.sports.SportsViewModel = org.koin.androidx.compose.koinViewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var focusedMovie by remember { mutableStateOf<MovieEntity?>(null) }
-    var focusedSeries by remember { mutableStateOf<SeriesEntity?>(null) }
-    var focusedMeta by remember { mutableStateOf<MetadataCacheEntity?>(null) }
-    val selectMovie: (MovieEntity) -> Unit = { focusedSeries = null; focusedMovie = it; focusedMeta = null }
-    val selectSeries: (SeriesEntity) -> Unit = { focusedMovie = null; focusedSeries = it; focusedMeta = null }
-    LaunchedEffect(focusedMovie, focusedSeries) {
-        kotlinx.coroutines.delay(500)
-        focusedMeta = focusedMovie?.let { vm.focusedMovieMetadata(it) } ?: focusedSeries?.let { vm.focusedSeriesMetadata(it) }
+    val previewScope by vm.vodPreviewScope.collectAsStateWithLifecycle()
+    val previewsEnabled = previewScope?.first == state.profileId && state.profileId != null
+    val context = LocalContext.current.applicationContext
+    val logoInk = StageColors.Text.toArgb().takeIf { LocalStagePalette.current.isLight }
+    val previews = remember(context, vm, previewScope, logoInk) { vm.vodPreviews(context, previewScope, logoInk) }
+    var selectedVod by remember(state.profileId) {
+        mutableStateOf(vm.lastVodSelection?.takeIf { it.first == state.profileId }?.second)
     }
-    LaunchedEffect(state.trendingItems, state.recentMovies, state.recentSeries) {
-        if (focusedMovie == null && focusedSeries == null) {
-            when (val first = state.trendingItems.firstOrNull()) {
-                is TrendingHomeItem.Movie -> selectMovie(first.movie)
-                is TrendingHomeItem.Series -> selectSeries(first.series)
-                null -> state.recentMovies.firstOrNull()?.let(selectMovie)
-                    ?: state.recentSeries.firstOrNull()?.let(selectSeries)
+    var displayedVod by remember(previews) { mutableStateOf<HomeVodPreview?>(null) }
+    fun selectVod(item: HomeVodItem) {
+        selectedVod = item
+        state.profileId?.let { vm.lastVodSelection = it to item }
+    }
+    val selectMovie: (MovieEntity) -> Unit = { selectVod(HomeVodItem.Movie(it)) }
+    val selectSeries: (SeriesEntity) -> Unit = { selectVod(HomeVodItem.Series(it)) }
+    val trendingByItem = remember(state.trendingItems) { state.trendingItems.associateBy { it.vodItem } }
+    val vodRows = remember(
+        state.config.visibleOrder, state.trendingItems, state.favoriteMovies, state.favoriteSeries,
+        state.recentMovies, state.recentSeries,
+    ) {
+        buildList {
+            if (HomeRow.TRENDING in state.config.visibleOrder) {
+                add(state.trendingItems.filterIsInstance<TrendingHomeItem.Movie>().map { it.vodItem })
+                add(state.trendingItems.filterIsInstance<TrendingHomeItem.Series>().map { it.vodItem })
             }
+            if (HomeRow.FAVORITE_MOVIES in state.config.visibleOrder) add(state.favoriteMovies.map { HomeVodItem.Movie(it) })
+            if (HomeRow.FAVORITE_SERIES in state.config.visibleOrder) add(state.favoriteSeries.map { HomeVodItem.Series(it) })
+            add(state.recentMovies.map { HomeVodItem.Movie(it) })
+            add(state.recentSeries.map { HomeVodItem.Series(it) })
         }
     }
-    val hasFocusedVod = focusedMovie != null || focusedSeries != null
+    val requestedVod = selectedVod?.takeIf { item -> vodRows.any { item in it } }
+        ?: vodRows.firstNotNullOfOrNull { it.firstOrNull() }
+    val requestedTrending = requestedVod?.let(trendingByItem::get)
+    val warmVod = remember(vodRows, requestedVod) { homeVodPrefetch(vodRows, requestedVod) }
+    LaunchedEffect(previews, previewsEnabled, requestedVod, requestedTrending) {
+        if (!previewsEnabled || requestedVod == null) {
+            displayedVod = null
+            return@LaunchedEffect
+        }
+        val ready = previews.ready(requestedVod, requestedTrending)
+        if (ready != null) {
+            displayedVod = ready
+        } else {
+            // A cold card waits briefly for D-pad repeats to settle. Warm cards switch immediately.
+            delay(125)
+            displayedVod = previews.prepare(requestedVod, requestedTrending)
+        }
+    }
+    LaunchedEffect(previews, previewsEnabled, warmVod, trendingByItem) {
+        if (!previewsEnabled) return@LaunchedEffect
+        delay(220)
+        warmVod.forEach { item ->
+            previews.prepare(item, trendingByItem[item])
+        }
+    }
+    val vodPanel = displayedVod?.takeIf { previewsEnabled && requestedVod != null }
+    val panelIsCurrent = vodPanel != null && vodPanel.item == requestedVod
+    val currentPanelReady by androidx.compose.runtime.rememberUpdatedState(panelIsCurrent)
+    val hasFocusedVod = previewsEnabled && requestedVod != null
     // Asked for only while the row is switched on (Layout → Home rows); off costs nothing.
     val sportsCards = if (HomeRow.LIVE_SPORTS in state.config.visibleOrder) {
         sportsVm.homeRow.collectAsStateWithLifecycle().value
@@ -280,7 +328,10 @@ fun HomeScreen(
     LaunchedEffect(actionTarget) {
         val target = actionTarget ?: return@LaunchedEffect
         actionMetadata = try {
-            target.movie?.let { vm.focusedMovieMetadata(it) } ?: target.series?.let { vm.focusedSeriesMetadata(it) }
+            val item = target.movie?.let { HomeVodItem.Movie(it) } ?: target.series?.let { HomeVodItem.Series(it) }
+            item?.let { previews.ready(it, trendingByItem[it])?.metadata }
+                ?: target.movie?.let { vm.focusedMovieMetadata(it) }
+                ?: target.series?.let { vm.focusedSeriesMetadata(it) }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         actionMetadataReady = true
     }
@@ -356,8 +407,11 @@ fun HomeScreen(
         // start or a tab switch, leave focus on the rail's Home item so the nav is immediately navigable.
         if (restoreFocus || restoreTrendingSearchFocus) {
             kotlinx.coroutines.delay(60)
+            val canRestoreVersions = restoreTrendingSearchFocus && if (hasFocusedVod) {
+                withTimeoutOrNull(7_500L) { snapshotFlow { currentPanelReady }.first { it } } != null
+            } else fullBleed && state.trendingItems.isNotEmpty()
             val focusTarget = when {
-                restoreTrendingSearchFocus && state.trendingItems.isNotEmpty() -> trendingVersionsFocus
+                canRestoreVersions -> trendingVersionsFocus
                 heroVisible && state.heroItems.isNotEmpty() -> rowFocusRequester(HomeRow.HERO)
                 showHeroFallback -> rowFocusRequester(HomeRow.HERO)
                 firstDataRow != null -> rowFocusRequester(firstDataRow)
@@ -440,11 +494,8 @@ fun HomeScreen(
     Box(modifier.fillMaxSize()) {
         if (!hasFocusedVod) trendingItem?.let { TrendingBackdrop(it, folded = false, modifier = Modifier.align(Alignment.TopEnd)) }
         if (!hasFocusedVod) posterItem?.let { TrendingBackdrop(it, folded = true, modifier = Modifier.align(Alignment.TopEnd)) }
-        if (hasFocusedVod) {
-            val art = MetadataImages.backdrop(focusedMeta?.backdropPath, size = "w1280")
-                ?: focusedMovie?.backdropUrl ?: focusedSeries?.backdropUrl
-                ?: focusedMovie?.posterUrl ?: focusedSeries?.posterUrl
-            AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop,
+        vodPanel?.backdrop?.let { art ->
+            Image(bitmap = art, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).height(620.mpx).dissolveEdges(start = 0.34f, bottom = 0.38f))
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
@@ -509,7 +560,7 @@ fun HomeScreen(
                                     trailerFocusRequester = trendingTrailerFocus,
                                     detailsFocusRequester = trendingDetailsFocus,
                                     versionsFocusRequester = trendingVersionsFocus,
-                                    onNavigate = vm::navigateTrending,
+                                    onNavigate = { vm.navigateTrending(it) },
                                     onActivate = { item ->
                                         onActivateTrending(item) {
                                             trendingToast.show(trendingUnavailableMessage)
@@ -569,7 +620,7 @@ fun HomeScreen(
                                         firstItemFocusRequester = if (!fullBleed && index == 0) firstItemFocusRequester else null,
                                         track = track,
                                         onItemFocused = { i ->
-                                            vm.navigateTrending(state.trendingItems.indexOf(items[i]))
+                                            vm.navigateTrending(state.trendingItems.indexOf(items[i]), loadExtras = false)
                                             when (val item = items[i]) {
                                                 is TrendingHomeItem.Movie -> selectMovie(item.movie)
                                                 is TrendingHomeItem.Series -> selectSeries(item.series)
@@ -743,34 +794,34 @@ fun HomeScreen(
                 }
             }
         }
-        if (hasFocusedVod) {
-            val title = focusedMeta?.title ?: focusedMovie?.name ?: focusedSeries?.name.orEmpty()
+        if (vodPanel != null) {
             Column(Modifier.align(Alignment.TopStart).padding(start = contentStart, top = 72.mpx).width(900.mpx)) {
-                val logo = MetadataImages.logo(focusedMeta?.logoPath)
-                if (logo != null) {
-                    tv.own.owntv.ui.stage.StageTitleArt(url = logo, contentDescription = title,
-                        onFailed = {}, modifier = Modifier.fillMaxWidth().height(100.mpx))
-                } else Text(title, style = stageText(52, 800), color = StageColors.Text, maxLines = 2)
-                val plot = focusedMeta?.overview ?: focusedMovie?.plot ?: focusedSeries?.plot
-                plot?.let { Text(it, style = stageText(20, 400), color = StageColors.Body, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                if (vodPanel.logo != null) {
+                    Image(bitmap = vodPanel.logo, contentDescription = vodPanel.title,
+                        modifier = Modifier.fillMaxWidth().height(100.mpx), alignment = Alignment.CenterStart)
+                } else Text(vodPanel.title, style = stageText(52, 800), color = StageColors.Text, maxLines = 2)
+                vodPanel.plot?.let { Text(it, style = stageText(20, 400), color = StageColors.Body, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
-                    tv.own.owntv.core.metadata.MetadataCast.parse(focusedMeta?.castJson).take(6).forEach { actor ->
+                    vodPanel.cast.forEach { actor ->
                         Column(Modifier.width(90.mpx), horizontalAlignment = Alignment.CenterHorizontally) {
-                            AsyncImage(model = MetadataImages.profile(actor.profilePath), contentDescription = actor.name, contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(56.mpx).clip(androidx.compose.foundation.shape.CircleShape))
+                            actor.photo?.let { photo ->
+                                Image(bitmap = photo, contentDescription = actor.name, contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(56.mpx).clip(androidx.compose.foundation.shape.CircleShape))
+                            }
                             Text(actor.name, style = stageText(13, 500), color = StageColors.Body, maxLines = 1)
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.mpx)) {
-                    focusedMeta?.trailerKey?.takeIf { it.isNotBlank() }?.let { key ->
+                    vodPanel.trailerKey?.let { key ->
                         StageButton(text = stringResource(R.string.home_trending_trailer), icon = OwnTVIcon.PLAY_CIRCLE,
-                            onClick = { trailerTitle = title; trailerVideoKey = key }, modifier = Modifier.focusRequester(trendingTrailerFocus))
+                            onClick = { if (panelIsCurrent) { trailerTitle = vodPanel.title; trailerVideoKey = key } },
+                            modifier = Modifier.focusRequester(trendingTrailerFocus).focusProperties { canFocus = panelIsCurrent })
                     }
                     StageButton(text = stringResource(R.string.home_trending_all_versions), icon = OwnTVIcon.LAYERS,
-                        onClick = { onOpenTrendingSearch(focusedMovie?.canonicalTitle?.takeIf { it.isNotBlank() }
-                            ?: focusedSeries?.canonicalTitle?.takeIf { it.isNotBlank() } ?: title) },
-                        modifier = Modifier.focusRequester(trendingVersionsFocus))
+                        trailing = vodPanel.versions.takeIf { it > 1 }?.toString(),
+                        onClick = { if (panelIsCurrent) onOpenTrendingSearch(vodPanel.searchTitle) },
+                        modifier = Modifier.focusRequester(trendingVersionsFocus).focusProperties { canFocus = panelIsCurrent })
                 }
             }
         }
