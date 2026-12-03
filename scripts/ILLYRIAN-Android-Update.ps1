@@ -67,6 +67,28 @@ try {
     if ($copyResult -ge 8) {
         throw "Robocopy failed (exit $copyResult). Close Android Studio and retry the update. Some files may already have been copied."
     }
+    # Remove obsolete, explicitly owned app sources when this Android branch removes media capture.
+    if (Test-Path -LiteralPath (Join-Path $stage 'android/patches/remove_media_capture.py')) {
+        $removedMediaSources = @(
+            'android/app/src/main/java/tv/own/owntv/features/downloads/DownloadWatchPrompt.kt',
+            'android/app/src/main/java/tv/own/owntv/features/downloads/DownloadsScreen.kt',
+            'android/app/src/main/java/tv/own/owntv/features/downloads/DownloadsViewModel.kt',
+            'android/app/src/main/java/tv/own/owntv/features/live/ScheduleRecordingDialog.kt',
+            'android/app/src/main/java/tv/own/owntv/features/recordings/RecordingsScreen.kt',
+            'android/app/src/main/java/tv/own/owntv/features/recordings/RecordingsViewModel.kt',
+            'android/app/src/main/java/tv/own/owntv/features/settings/RecordingSettingsScreen.kt',
+            'android/app/src/main/java/tv/own/owntv/features/shell/components/PillNamedTitles.kt',
+            'android/app/src/main/java/tv/own/owntv/player/RecordingBadge.kt',
+            'android/app/src/main/java/tv/own/owntv/player/RecordingConflict.kt'
+        )
+        foreach ($relativePath in $removedMediaSources) {
+            $oldSource = Join-Path $ProjectDir $relativePath
+            if ((Test-Path -LiteralPath $oldSource -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $stage $relativePath))) {
+                Remove-Item -LiteralPath $oldSource -ErrorAction Stop
+            }
+        }
+    }
+
     # Android Core is an included Gradle build and needs its own SDK location.
     $appProperties = Join-Path $ProjectDir 'android\local.properties'
     $coreProperties = Join-Path $ProjectDir 'android-core\local.properties'
