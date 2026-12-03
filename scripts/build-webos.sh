@@ -23,6 +23,24 @@ p=pathlib.Path(os.environ['APP_DIR'])/'extra.js'
 s=p.read_text(); s,n=re.subn(r"const bundledTMDB186='[^']*'",lambda _:f"const bundledTMDB186='{key}'",s); assert n==1;p.write_text(s)
 PY
 fi
+if [[ -n "${ILLYRIAN_BSD_TOKEN:-}" ]]; then
+  APP_DIR="$app" SERVICE_DIR="$svc" python3 - <<'PY_INJECT'
+import os
+import pathlib
+import re
+
+token = os.environ['ILLYRIAN_BSD_TOKEN']
+if not re.fullmatch(r'[0-9a-fA-F]{40}', token):
+    raise SystemExit('Invalid Bzzoiro Sports Data token format')
+for directory, name in [('APP_DIR', 'bsd238.js'), ('SERVICE_DIR', 'service.js')]:
+    source = pathlib.Path(os.environ[directory]) / name
+    original = source.read_text()
+    configured, count = re.subn(r"const bsdKey238=''", f"const bsdKey238='{token}'", original)
+    if count != 1:
+        raise SystemExit(f'Missing BSD token placeholder in {name}')
+    source.write_text(configured)
+PY_INJECT
+fi
 printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Community port\nDescription: ILLYRIAN IPTV webOS community port\nSection: misc\nPriority: optional\n' "$id" "$version" > "$work/control/control"
 printf '2.0\n' > "$work/debian-binary"
 tar -C "$work/control" -czf "$work/control.tar.gz" .

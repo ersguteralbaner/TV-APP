@@ -13,7 +13,13 @@ function cancelPreview190(){clearTimeout(preview190);preview190=null}
 function cancelZap190(){hideZap213();clearTimeout(zap190);zap190=null;pendingZap190=null;lastZap190=null;clearTimeout(numberTimer190);number190=''}
 function modal190(){return !!$('trailer195')||!modal80.hidden||!overlay50.hidden||!editor.hidden||!!$('playerDialog60')||gate70||!$('oled180').hidden||($('profileEditor70')&&!$('profileEditor70').hidden)}
 function resetGrid190(){grid190=null;cancelAnimationFrame(raf190);list190.classList.remove('lazy190')}
-function metrics190(mode){let u=innerWidth/1920,w=mode==='vod'?196:mode==='grid'?336:0,gap=mode==='vod'?26:26,step=mode==='vod'?350:mode==='grid'?255:150;return {cols:w?Math.max(1,Math.floor((list190.clientWidth+0.5)/((w+gap)*u))):1,dx:(w+gap)*u,dy:step*u}}
+function metrics190(mode){let u=innerWidth/1920,w=mode==='vod'?196:mode==='grid'?336:0,gap=mode==='vod'?26:26,step=mode==='vod'?350:mode==='grid'?255:150;let width=list190.clientWidth;
+ if(mode==='vod'){
+  let style=getComputedStyle(list190);
+  width-=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
+  width+=gap*u;
+ }
+ return {cols:w?Math.max(1,Math.floor((width+0.5)/((w+gap)*u))):1,dx:(w+gap)*u,dy:step*u}}
 function makeEpisode190(v,e){let b=button('',()=>playEpisode184(v,e,b));b.className='episodeCard184';b._episode184=e;let text=node('span');text.className='episodeText184';text.append(node('strong',e.title));let info=e.raw.info||{},mins=Number(info.duration_secs)>0?Math.round(info.duration_secs/60)+' Min.':'';text.append(node('small',[info.releasedate||info.release_date,mins].filter(Boolean).join(' · ')));b.append(episodeFrame184(v,e),text);return b}
 function gridId190(g,i){let c=g.data[i];return g.mode==='vod'?key(c):c.media.url}
 function drawGrid190(){let g=grid190;if(!g||g.owner!==db||g.scope!==scope190())return;let rows=Math.ceil(g.data.length/g.cols),first=Math.max(0,Math.floor(list190.scrollTop/g.dy)-1),last=Math.min(rows,Math.ceil((list190.scrollTop+list190.clientHeight)/g.dy)+1);let lo=first*g.cols,hi=Math.min(g.data.length,last*g.cols);let focused=document.activeElement;
@@ -42,7 +48,7 @@ function installPoster190(g,i,url){if(!url||grid190!==g||g.owner!==db)return;let
 function schedulePoster190(g){clearTimeout(posterTimer190);if(!tmEnabled186())return;posterTimer190=setTimeout(()=>pumpPoster190(g),250)}
 function pumpPoster190(g){if(grid190!==g||g.owner!==db||fullscreen182()||modal190()||document.hidden)return;let map=posterMap190(),start=Math.floor(list190.scrollTop/g.dy)*g.cols,end=Math.min(g.data.length,Math.ceil((list190.scrollTop+list190.clientHeight)/g.dy)*g.cols);for(let i=start;i<end;i++){let c=g.data[i],b=g.nodes.get(i);if(!b||validArt184(c.logo)||b.querySelector('img'))continue;let id=posterKey190(c),hit=map.get(id);if(hit&&Date.now()-hit.at<3600000){installPoster190(g,i,hit.url);continue}if(posterActive190>=2)return;let owner=db,cfg=mediaConfig50(),kind=c.type==='series'?'tv':'movie',query=mediaQuery50(c),args={query,include_adult:String(cfg.adult)};if(kind==='movie')args.region=cfg.region;map.set(id,{at:Date.now(),url:null});if(map.size>400)map.delete(map.keys().next().value);posterActive190++;tmdbJson195(tmurl50('/search/'+kind,args),mediaCache,600000).then(j=>{let m=pickMedia195(c,query,c.year||normalizeTitle195(c.name).year,j.results),url=m?.poster_path?'https://image.tmdb.org/t/p/w500'+m.poster_path:null;map.set(id,{at:Date.now(),url});if(owner===db)installPoster190(g,i,url)}).catch(()=>{map.set(id,{at:Date.now()-3500000,url:null})}).finally(()=>{posterActive190--;if(grid190===g)pumpPoster190(g);else if(grid190?.mode==='vod')schedulePoster190(grid190)})}}
 
-function scheduleMeta190(c,paint,valid){clearTimeout(metaTimer190);let owner=db,store=metaStore190.get(owner);if(!store){store=new Map();metaStore190.set(owner,store)}let cfg=mediaConfig50(),id=JSON.stringify([key(c),mediaQuery50(c),cfg.language,cfg.region,cfg.adult,db.tmbase,tmKey186()]),hit=store.get(id);if(hit&&hit.value!==undefined&&Date.now()-hit.at<3600000){if(valid())paint(hit.value);return}metaTimer190=setTimeout(()=>{if(!valid())return;let entry=store.get(id);if(entry&&entry.value!==undefined&&Date.now()-entry.at<3600000){if(valid())paint(entry.value);return}if(!entry?.pending){entry={pending:mediaData50(c),at:Date.now()};store.set(id,entry);if(store.size>200)store.delete(store.keys().next().value);entry.pending.then(value=>{entry.value=value;entry.pending=null;entry.at=Date.now()},()=>{if(store.get(id)===entry)store.delete(id)})}entry.pending?.then(value=>{if(valid())paint(value)}).catch(()=>{})},700)}
+function scheduleMeta190(c,paint,valid){let startup=window.illyrianTrackHero319;if(startup){let original=paint,finish=startup();paint=d=>{try{return original(d)}finally{finish()}}}clearTimeout(metaTimer190);let owner=db,store=metaStore190.get(owner);if(!store){store=new Map();metaStore190.set(owner,store)}let cfg=mediaConfig50(),id=JSON.stringify([key(c),mediaQuery50(c),cfg.language,cfg.region,cfg.adult,db.tmbase,tmKey186()]),hit=store.get(id);if(hit&&hit.value!==undefined&&Date.now()-hit.at<3600000){if(valid())paint(hit.value);return}metaTimer190=setTimeout(()=>{if(!valid())return;let entry=store.get(id);if(entry&&entry.value!==undefined&&Date.now()-entry.at<3600000){if(valid())paint(entry.value);return}if(!entry?.pending){entry={pending:mediaData50(c),at:Date.now()};store.set(id,entry);if(store.size>200)store.delete(store.keys().next().value);entry.pending.then(value=>{entry.value=value;entry.pending=null;entry.at=Date.now()},()=>{if(store.get(id)===entry)store.delete(id)})}entry.pending?.then(value=>{if(valid())paint(value)}).catch(()=>{})},700)}
 // Search input capture replaces the old immediate bubble listener, not text entry.
 $('search').addEventListener('input',e=>{e.stopImmediatePropagation();clearTimeout(search190);cancelPreview190();let owner=db,p=page;search190=setTimeout(()=>{if(owner!==db||p!==page)return;selectionEpoch100++;episodeView100=false;limit=150;render()},300)},true);
 // Focus preview, armed only by a real focus move (not initial layout/restore).
@@ -129,6 +135,22 @@ const settingsBefore190=settingsHome;settingsHome=function(){settingsBefore190()
 if(page==='settings')settingsHome();render();
 
 // Sport playback uses the existing player without changing the selected sport page.
-const fullBefore212=full;full=function(){let was=fullscreen182();fullBefore212();if(was&&!fullscreen182()&&sportPlayback212)finishSport212()};
-const backBefore212=back181;back181=function(){if(sportPlayback212&&!fullscreen182()&&modal80.hidden&&!$('playerDialog60')&&$('oled180').hidden){finishSport212();return true}return backBefore212()};
+const fullBefore212=full;full=function(){let was=fullscreen182();fullBefore212();if(was&&!fullscreen182()&&sportPlayback212){if(sportPlayback212.preview)returnSport238();else finishSport212()}};
+const backBefore212=back181;back181=function(){if(sportPlayback212&&!sportPlayback212.preview&&!fullscreen182()&&modal80.hidden&&!$('playerDialog60')&&$('oled180').hidden){finishSport212();return true}return backBefore212()};
 const showBefore212=show;show=function(p){if(sportPlayback212){if(sportPlayback212.owner===db&&fullscreen182())full();if(sportPlayback212)finishSport212(false)}return showBefore212(p)};
+
+
+// After the remote or the browser scrolls a row, keep the full focus decoration in view.
+document.addEventListener('focusin',event=>{
+ let item=event.target.closest('button');
+ let row=item?.closest('.shelfCards,.sportShelf50');
+ if(!row)return;
+ requestAnimationFrame(()=>{
+  if(document.activeElement!==item||!row.isConnected)return;
+  let bounds=row.getBoundingClientRect(),card=item.getBoundingClientRect(),style=getComputedStyle(row);
+  let left=bounds.left+row.clientLeft+(parseFloat(style.paddingLeft)||0);
+  let right=bounds.left+row.clientLeft+row.clientWidth-(parseFloat(style.paddingRight)||0);
+  if(card.left<left)row.scrollLeft-=left-card.left;
+  else if(card.right>right)row.scrollLeft+=card.right-right;
+ });
+});

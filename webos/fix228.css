@@ -6,3 +6,18 @@ body.boot228{background:#05080a}
 body .poster:focus,body .vodCard184:focus{outline:none!important;box-shadow:none!important;background:transparent!important;border-color:transparent!important}
 body .poster:focus .posterArt183{box-shadow:0 0 0 .16vw var(--accent),0 0 1vw var(--accent)!important}
 body .poster:focus .posterArt183 img{box-shadow:none!important}
+
+/* The outside outline and the poster glow must fit before the scroll viewport starts. */
+:root{--focus-edge-space:calc(4px + 1.16vw)}
+#browse .tools{box-sizing:border-box;padding-left:var(--focus-edge-space);padding-right:var(--focus-edge-space)}
+body[data-page=movies] #items.posterGrid183,
+body[data-page=series]:not(.episodes184) #items.posterGrid183{
+ box-sizing:border-box;padding:var(--focus-edge-space);
+}
+body[data-page=home] .shelfCards,#extras .sportShelf50{
+ box-sizing:border-box;padding:var(--focus-edge-space);
+ scroll-padding-left:var(--focus-edge-space);scroll-padding-right:var(--focus-edge-space);
+}
+#extras #sportPanel #hub50{
+ box-sizing:border-box;padding-left:var(--focus-edge-space);padding-right:var(--focus-edge-space);
+}

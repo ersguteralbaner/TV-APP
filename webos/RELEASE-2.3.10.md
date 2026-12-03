@@ -1,0 +1,1 @@
+Sport: BSD Deutschland separat zuerst abrufen und sofort anzeigen; internationale Daten anschließend ergänzen. Länderpriorität DE, englischsprachige Märkte, Heimländer, Rest. DAZN-Unterkanäle nur als mögliche Treffer; EPG-Bestätigung bleibt vorrangig innerhalb des Landes. Keine eigene AT/CH-Priorität.
