@@ -21,9 +21,8 @@ let lastHomeVod220=null,homeLiveStart220=null;
 function isHomeVod220(c){return c&&(c.type==='movies'||c.type==='series')}
 function showHomeHero220(c){
  if(isHomeVod220(c)){
-  if(lastHomeVod220?.owner===db&&lastHomeVod220.item===c&&lastHomeVod220.node===hero.firstElementChild
-    &&lastHomeVod220.backdropReset===backdropResetEpoch195&&document.body.classList.contains('homeVod198'))return;
-  heroFor(c);lastHomeVod220={owner:db,item:c,node:hero.firstElementChild,backdropReset:backdropResetEpoch195};
+  if(lastHomeVod220?.owner===db&&lastHomeVod220.item===c&&lastHomeVod220.backdropReset===backdropResetEpoch195)return;
+  heroFor(c);lastHomeVod220={owner:db,item:c,backdropReset:backdropResetEpoch195};
  }else{heroFor(c);lastHomeVod220=null}
 }
 function homeInitialHero220(items,focused){

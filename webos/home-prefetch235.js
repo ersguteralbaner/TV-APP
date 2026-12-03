@@ -174,12 +174,14 @@ async function runHomePrefetch235(){
   if(!valid()||!homePrefetchAllowed235())return;
   for(const url of homePreviewArt235(job.c,hit.data)){
    if(!valid()||!homePrefetchAllowed235())return;
+   if(Array.from(homeQueue235.values()).some(next=>next!==job&&next.handlers.some(h=>h.valid())))return;
    await warmHomeArt235(url,generation);
   }
   homeCompleted235.set(job.id,hit.at);
   if(homeCompleted235.size>HOME_META_LIMIT235*2)homeCompleted235.delete(homeCompleted235.keys().next().value);
   if(homeQueue235.get(job.id)===job)homeQueue235.delete(job.id);
  }catch(e){
+  if(valid()&&!homeMeta235.has(job.id))for(const h of job.handlers.splice(0))if(h.valid())h.paint(null);
   if(homeQueue235.get(job.id)===job)homeQueue235.delete(job.id);
  }finally{
   homePrefetchRunning235=false;

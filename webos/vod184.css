@@ -80,3 +80,7 @@ body[data-page=home].homeSeries198 #hero{flex-basis:var(--series-hero80,40vh)}
 body[data-page=home].homeSeries198 #vodBackdrop195 img{object-position:100% 40%}
 
 .versionChoice224>span:nth-child(2){flex:1;min-width:0;text-align:left} .versionChoice224 small{display:block;color:var(--muted);font-size:.8em} .versionChoice224 .playlistBadge223{margin-left:auto;flex-shrink:0}
+
+/* The copy enters as one block after its artwork and metadata are ready. */
+body[data-page=home] #hero .homeHeroEnter236{animation:homeHeroEnter236 300ms ease-out both}
+@keyframes homeHeroEnter236{from{opacity:.42;transform:translateY(.25vw)}to{opacity:1;transform:translateY(0)}}
