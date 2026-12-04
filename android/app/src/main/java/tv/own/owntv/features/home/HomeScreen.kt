@@ -759,14 +759,40 @@ fun HomeScreen(
                     }
                 }
                 if (state.recentMovies.isNotEmpty()) item(key = R.string.illyrian_new_movies) {
-                    FavoritePosterRow(title = stringResource(R.string.illyrian_new_movies), items = state.recentMovies,
-                        key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
-                        onItemClick = onOpenMovie, onItemLongClick = { item -> openActions(item, null, { onPlayMovie(item.id, 0L) }) }, onItemFocused = selectMovie, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                    Column(homeShelfVisibility()) {
+                        FavoritePosterRow(
+                            title = stringResource(R.string.illyrian_new_movies),
+                            items = state.recentMovies,
+                            key = { it.id },
+                            name = { it.name },
+                            poster = { it.posterUrl },
+                            start = contentStart,
+                            onItemClick = onOpenMovie,
+                            onItemLongClick = { item -> openActions(item, null, { onPlayMovie(item.id, 0L) }) },
+                            onItemFocused = selectMovie,
+                            onFocus = onNonHeroFocused,
+                            firstItemFocusRequester = null,
+                            track = track,
+                        )
+                    }
                 }
                 if (state.recentSeries.isNotEmpty()) item(key = R.string.illyrian_new_series) {
-                    FavoritePosterRow(title = stringResource(R.string.illyrian_new_series), items = state.recentSeries,
-                        key = { it.id }, name = { it.name }, poster = { it.posterUrl }, start = contentStart,
-                        onItemClick = onOpenSeries, onItemLongClick = { item -> openActions(null, item, { onOpenSeries(item) }) }, onItemFocused = selectSeries, onFocus = onNonHeroFocused, firstItemFocusRequester = null, track = track)
+                    Column(homeShelfVisibility()) {
+                        FavoritePosterRow(
+                            title = stringResource(R.string.illyrian_new_series),
+                            items = state.recentSeries,
+                            key = { it.id },
+                            name = { it.name },
+                            poster = { it.posterUrl },
+                            start = contentStart,
+                            onItemClick = onOpenSeries,
+                            onItemLongClick = { item -> openActions(null, item, { onOpenSeries(item) }) },
+                            onItemFocused = selectSeries,
+                            onFocus = onNonHeroFocused,
+                            firstItemFocusRequester = null,
+                            track = track,
+                        )
+                    }
                 }
             }
         }
