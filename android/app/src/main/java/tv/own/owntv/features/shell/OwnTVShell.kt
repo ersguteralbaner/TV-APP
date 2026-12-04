@@ -485,13 +485,18 @@ fun OwnTVShell(
     val resumeSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val startupChannelUnavailable = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.settings_startup_channel_unavailable)
     var startupRouteReady by remember { mutableStateOf(false) }
-    val initialHomeState by homeVm.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(startupRouteReady, selectedSection, playerMode, initialHomeState.isLoading) {
-        if (startupRouteReady && (selectedSection != MainSection.HOME || playerMode != PlayerMode.NONE || !initialHomeState.isLoading)) {
-            withFrameNanos { }
-            withFrameNanos { }
-            onStartupSettled()
+    var startupComplete by remember { mutableStateOf(false) }
+    var readyHomeProfileId by remember { mutableStateOf<Long?>(null) }
+    val homeDestinationReady = activeProfileId != null && readyHomeProfileId == activeProfileId
+    LaunchedEffect(startupRouteReady, startupComplete, selectedSection, playerMode, homeDestinationReady) {
+        if (!startupRouteReady || startupComplete) return@LaunchedEffect
+        if (selectedSection == MainSection.HOME && playerMode == PlayerMode.NONE && !homeDestinationReady) {
+            return@LaunchedEffect
         }
+        withFrameNanos { }
+        withFrameNanos { }
+        startupComplete = true
+        onStartupSettled()
     }
     LaunchedEffect(Unit) {
         if (playerMode != PlayerMode.NONE) { startupRouteReady = true; return@LaunchedEffect }
@@ -1270,6 +1275,8 @@ fun OwnTVShell(
 
                         selectedSection == MainSection.HOME -> HomeScreen(
                             vm = homeVm,
+                            awaitStartupContent = startupRouteReady && !startupComplete && playerMode == PlayerMode.NONE,
+                            onStartupContentReady = { readyHomeProfileId = it },
                             // Skip the fullscreen player when the global external-player toggle is on
                             // (mounting it spins up mpv even though playback went to the external app).
                             onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },

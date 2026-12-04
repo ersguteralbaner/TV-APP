@@ -76,7 +76,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -176,6 +181,8 @@ fun HomeScreen(
     onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
     /** Sports Hub: ▶ on a Live sports card opens its match page. */
     onOpenMatch: (tv.own.owntv.core.sports.model.Match) -> Unit = {},
+    awaitStartupContent: Boolean = false,
+    onStartupContentReady: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     sportsVm: tv.own.owntv.features.sports.SportsViewModel = org.koin.androidx.compose.koinViewModel(),
 ) {
@@ -239,6 +246,33 @@ fun HomeScreen(
     val vodPanel = displayedVod?.takeIf { previewsEnabled && requestedVod != null }
     val panelIsCurrent = vodPanel != null && vodPanel.item == requestedVod
     val currentPanelReady by androidx.compose.runtime.rememberUpdatedState(panelIsCurrent)
+    val initialPosters = remember(vodRows) {
+        vodRows.firstOrNull { it.isNotEmpty() }.orEmpty().take(8)
+            .mapNotNull { it.posterUrl?.takeIf(String::isNotBlank) }.distinct()
+    }
+    val posterSize = with(LocalDensity.current) { 196.mpx.roundToPx() to 294.mpx.roundToPx() }
+    val latestStartupCallback by androidx.compose.runtime.rememberUpdatedState(onStartupContentReady)
+    LaunchedEffect(awaitStartupContent, state.isLoading, state.profileId, requestedVod, initialPosters, posterSize) {
+        if (!awaitStartupContent || state.isLoading) return@LaunchedEffect
+        val profileId = state.profileId ?: return@LaunchedEffect
+        // Wait for the first visible artwork, but allow a usable Home when an image server is slow.
+        withTimeoutOrNull(4_000L) {
+            coroutineScope {
+                val posters = async {
+                    initialPosters.map { url ->
+                        async {
+                            val request = ImageRequest.Builder(context).data(url)
+                                .size(posterSize.first, posterSize.second).build()
+                            SingletonImageLoader.get(context).execute(request)
+                        }
+                    }.awaitAll()
+                }
+                if (requestedVod != null) snapshotFlow { currentPanelReady }.first { it }
+                posters.await()
+            }
+        }
+        latestStartupCallback(profileId)
+    }
     val hasFocusedVod = previewsEnabled && requestedVod != null
     // Asked for only while the row is switched on (Layout → Home rows); off costs nothing.
     val sportsCards = if (HomeRow.LIVE_SPORTS in state.config.visibleOrder) {
@@ -276,7 +310,8 @@ fun HomeScreen(
     var focusedHeroIndex by remember { mutableStateOf(-1) }
     val orderedRows = state.config.visibleOrder
     val heroVisible = HomeRow.HERO in orderedRows
-    val hasNonHeroContent = orderedRows.any { it != HomeRow.HERO && rowHasData(it, state, sportsCards.size) }
+    val hasNonHeroContent = state.recentMovies.isNotEmpty() || state.recentSeries.isNotEmpty() ||
+        orderedRows.any { it != HomeRow.HERO && rowHasData(it, state, sportsCards.size) }
     val showHeroFallback = heroVisible && state.heroItems.isEmpty() && !hasNonHeroContent
     val renderRows = orderedRows.filter { rowCanRender(it, state, showHeroFallback, sportsCards.size) }
     val firstDataRow = renderRows.firstOrNull { it != HomeRow.HERO && rowHasData(it, state, sportsCards.size) }
