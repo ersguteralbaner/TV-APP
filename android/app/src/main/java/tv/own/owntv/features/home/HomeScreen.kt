@@ -438,7 +438,7 @@ fun HomeScreen(
 
     val hero = state.heroItems.getOrNull(state.activeHeroIndex)
     val density = LocalDensity.current
-    val shelfNavigation = remember { HomeShelfNavigation() }
+    val shelfNavigation = remember(listState, homeScope) { HomeShelfNavigation(listState, homeScope) }
     val shelfEdge = with(density) { 8.mpx.toPx() }
     // A row enters from the nearest edge, with both its heading and captions inside the viewport.
     val homeBringIntoViewSpec = remember(shelfEdge) {
@@ -508,16 +508,16 @@ fun HomeScreen(
                     .padding(top = if (hasFocusedVod) 490.mpx else 0.dp)
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown &&
-                            (shelfNavigation.focusedShelf == null ||
+                            ((shelfNavigation.focusedShelf == null && !shelfNavigation.isMoving) ||
                                 (event.key != Key.DirectionUp && event.key != Key.DirectionDown))
                         ) {
-                            shelfNavigation.anchorX = null
+                            shelfNavigation.reset()
                         }
                         false
                     }
                     .onFocusChanged {
                         if (it.hasFocus) onChildFocused()
-                        else shelfNavigation.anchorX = null
+                        else if (!shelfNavigation.isMoving) shelfNavigation.reset()
                     }
                     // ▶ out of the rail comes back to the card tracked by Home.
                     .focusGroup(),
@@ -525,12 +525,15 @@ fun HomeScreen(
                 contentPadding = PaddingValues(top = if (hasFocusedVod || fullBleed || posterItem != null) 0.dp else NoHeroTop, bottom = 48.mpx),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
             ) {
-                itemsIndexed(renderRows, key = { _, row -> row.name }) { _, row ->
+                itemsIndexed(renderRows, key = { _, row -> row.name }) { index, row ->
                     val firstItemFocusRequester = rowFocusRequester(row)
                     val rowModifier = if (row == firstRowUnderHero) unfoldOnUp else Modifier
                     // Trending contains two independent poster shelves and its own hero.
                     Column(if (row == HomeRow.TRENDING) Modifier else homeShelfVisibility()) {
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
+                    CompositionLocalProvider(
+                        LocalBringIntoViewSpec provides rowBringIntoViewSpec,
+                        LocalHomeShelfIndex provides index,
+                    ) {
                         when (row) {
                             HomeRow.TRENDING -> if (state.trendingItems.isNotEmpty()) {
                                 if (fullBleed && trendingItem != null && !hasFocusedVod) {
@@ -774,39 +777,45 @@ fun HomeScreen(
                     }
                 }
                 if (state.recentMovies.isNotEmpty()) item(key = R.string.illyrian_new_movies) {
-                    Column(homeShelfVisibility()) {
-                        FavoritePosterRow(
-                            title = stringResource(R.string.illyrian_new_movies),
-                            items = state.recentMovies,
-                            key = { it.id },
-                            name = { it.name },
-                            poster = { it.posterUrl },
-                            start = contentStart,
-                            onItemClick = onOpenMovie,
-                            onItemLongClick = { item -> openActions(item, null, { onPlayMovie(item.id, 0L) }) },
-                            onItemFocused = selectMovie,
-                            onFocus = onNonHeroFocused,
-                            firstItemFocusRequester = null,
-                            track = track,
-                        )
+                    CompositionLocalProvider(LocalHomeShelfIndex provides renderRows.size) {
+                        Column(homeShelfVisibility()) {
+                            FavoritePosterRow(
+                                title = stringResource(R.string.illyrian_new_movies),
+                                items = state.recentMovies,
+                                key = { it.id },
+                                name = { it.name },
+                                poster = { it.posterUrl },
+                                start = contentStart,
+                                onItemClick = onOpenMovie,
+                                onItemLongClick = { item -> openActions(item, null, { onPlayMovie(item.id, 0L) }) },
+                                onItemFocused = selectMovie,
+                                onFocus = onNonHeroFocused,
+                                firstItemFocusRequester = null,
+                                track = track,
+                            )
+                        }
                     }
                 }
                 if (state.recentSeries.isNotEmpty()) item(key = R.string.illyrian_new_series) {
-                    Column(homeShelfVisibility()) {
-                        FavoritePosterRow(
-                            title = stringResource(R.string.illyrian_new_series),
-                            items = state.recentSeries,
-                            key = { it.id },
-                            name = { it.name },
-                            poster = { it.posterUrl },
-                            start = contentStart,
-                            onItemClick = onOpenSeries,
-                            onItemLongClick = { item -> openActions(null, item, { onOpenSeries(item) }) },
-                            onItemFocused = selectSeries,
-                            onFocus = onNonHeroFocused,
-                            firstItemFocusRequester = null,
-                            track = track,
-                        )
+                    CompositionLocalProvider(
+                        LocalHomeShelfIndex provides (renderRows.size + if (state.recentMovies.isNotEmpty()) 1 else 0),
+                    ) {
+                        Column(homeShelfVisibility()) {
+                            FavoritePosterRow(
+                                title = stringResource(R.string.illyrian_new_series),
+                                items = state.recentSeries,
+                                key = { it.id },
+                                name = { it.name },
+                                poster = { it.posterUrl },
+                                start = contentStart,
+                                onItemClick = onOpenSeries,
+                                onItemLongClick = { item -> openActions(null, item, { onOpenSeries(item) }) },
+                                onItemFocused = selectSeries,
+                                onFocus = onNonHeroFocused,
+                                firstItemFocusRequester = null,
+                                track = track,
+                            )
+                        }
                     }
                 }
             }
