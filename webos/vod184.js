@@ -55,8 +55,9 @@ function loadHomeHeroImage236(image,url,timeout=700){
  });
 }
 function homeHeroCopy236(c,d){
- const name=c.name.replace(/^\s*(?:\|[^|]+\||\[[^\]]+\])\s*/,'');
- const copy=node('div'),year=c.year||(d?.release_date||d?.first_air_date||'').slice(0,4);
+ const title=mediaTitleQueries242(c.name)[0];
+ const name=d?.title||d?.name||title.query||c.name;
+ const copy=node('div'),year=c.year||(d?.release_date||d?.first_air_date||'').slice(0,4)||title.year;
  const rating=Number(c.rating)||Number(d?.vote_average)||0;
  const duration=c.durationSecs?Math.round(c.durationSecs/60):d?.runtime;
  const details=[year,(d?.genres||[]).map(g=>g.name).join(', '),duration?duration+' Min.':'',rating?'★ '+rating.toFixed(1):''];
@@ -76,11 +77,16 @@ function stageHomeHero236(c){
   if(d){paintTitle195(copy,d,name,pending);paintCast195(copy,d,pending);paintTrailerHero195(copy,c,d)}
   const versions=paintVersions224(copy,c,d,still);
   if(versions)pending.push(Promise.race([versions,new Promise(ok=>setTimeout(ok,220))]));
-  const urls=backdropArt195(d,c.backdrop),art=(async()=>{
-   for(const url of urls){
+  const urls=backdropArt195(d,c.backdrop);
+  const posters=[c.logo,d?.poster_path&&'https://image.tmdb.org/t/p/w500'+d.poster_path].filter(validArt184);
+  const art=(async()=>{
+   const candidates=[...new Set([...urls,...posters,'assets/illyrian_logo.png'])];
+   for(const url of candidates){
     if(!still())break;
     if(url===backdropShown195)return {url};
     const image=node('img');image.alt='';
+    if(!urls.includes(url))image.className='posterFallback242';
+    if(url==='assets/illyrian_logo.png')image.classList.add('appLogoFallback242');
     if(await loadHomeHeroImage236(image,url,700))return {url,image};
    }
    return null;
@@ -103,14 +109,7 @@ function stageHomeHero236(c){
  };
  const enabled=tmEnabled186();
  const entry=enabled?homeMeta235.get(homeMediaKey235(c)):null;
- if(entry||!enabled)paint(entry?.data||null);
- else if(!hero.firstElementChild){
-  // The first Home view can render while metadata is prepared.
-  const {copy}=homeHeroCopy236(c,null);
-  document.body.classList.toggle('homeVod198',true);
-  document.body.classList.toggle('homeSeries198',c.type==='series');
-  hero.replaceChildren(copy);
- }
+ paint(entry?.data||null);
  if(enabled)requestHomePreview235(c,paint,valid);
 }
 const heroBefore184=heroFor;heroFor=function(c){let screen=page,homeVod=screen==='home'&&c&&['movies','series'].includes(c.type);if(homeVod&&!episodeView100){stageHomeHero236(c);return}document.body.classList.toggle('homeVod198',!!homeVod);document.body.classList.toggle('homeSeries198',!!homeVod&&c.type==='series');if((!vod184()&&!homeVod)||episodeView100){++metaEpoch184;heroMeta195=null;if(screen==='home'){resetBackdrop195();heroBefore184(c);hero.style.backgroundImage='';return}return heroBefore184(c)}let serial=++metaEpoch184,owner=db;heroSerial++;heroMeta195=null;hero.replaceChildren();hero.style.backgroundImage='';let valid=()=>owner===db&&serial===metaEpoch184&&page===screen&&!episodeView100&&(vod184()||homeVod);if(!c){setBackdrop195([],valid);return}let h=node('div');h.className='heroCopy';let titleName=c.name.replace(/^\s*(?:\|[^|]+\||\[[^\]]+\])\s*/,''),title=node('h2',titleName),meta=node('small'),plot=node('p',c.plot||'');h.append(title,meta,plot);hero.append(h);const paint=d=>{if(!valid())return;let year=c.year||(d?.release_date||d?.first_air_date||'').slice(0,4),rating=Number(c.rating)||Number(d?.vote_average)||0;meta.textContent=[year,(d?.genres||[]).map(x=>x.name).join(', '),c.durationSecs?Math.round(c.durationSecs/60)+' Min.':d?.runtime?d.runtime+' Min.':'',rating?'★ '+rating.toFixed(1):''].filter(Boolean).join(' · ');plot.textContent=c.plot||d?.overview||'';setBackdrop195(backdropArt195(d,c.backdrop),valid);if(d){heroMeta195={owner,c,d};paintTitle195(h,d,titleName);paintCast195(h,d);paintTrailerHero195(h,c,d)}if(!c.logo&&d?.poster_path){let tile=Array.from($('items').querySelectorAll('.vodCard184')).find(b=>b._channel80===c);if(tile){let f=art184('https://image.tmdb.org/t/p/w500'+d.poster_path,'posterArt183',c.type);if(c.type==='movies')addProgress184(f,c);tile.replaceChild(f,tile.firstChild)}}};paint(null);if(tmEnabled186()){if(typeof scheduleMeta190==='function')scheduleMeta190(c,paint,valid);else mediaData50(c).then(paint).catch(()=>{})}};

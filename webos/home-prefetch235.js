@@ -16,7 +16,7 @@ function homeCacheOpen235(){
  return homeCacheLoad235;
 }
 function homeMediaKey235(c){
- const cfg=mediaConfig50(),override=cfg.titles[key(c)],name=normalizeTitle195(c.name);
+ const cfg=mediaConfig50(),override=cfg.titles[key(c)],name=mediaTitleQueries242(c.name)[0];
  return JSON.stringify([c.type,override||name.query,c.year||name.year||'',!!override,
   cfg.language,cfg.region,cfg.adult,db.tmbase||'']);
 }

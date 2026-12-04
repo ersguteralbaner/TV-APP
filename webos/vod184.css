@@ -84,3 +84,9 @@ body[data-page=home].homeSeries198 #vodBackdrop195 img{object-position:100% 40%}
 /* The copy enters as one block after its artwork and metadata are ready. */
 body[data-page=home] #hero .homeHeroEnter236{animation:homeHeroEnter236 300ms ease-out both}
 @keyframes homeHeroEnter236{from{opacity:.42;transform:translateY(.25vw)}to{opacity:1;transform:translateY(0)}}
+
+/* Portrait art and logos stay readable when no wide backdrop is available. */
+body[data-page=home] #vodBackdrop195 img.posterFallback242{
+ inset:7% 9% auto auto;width:37%;height:72%;object-fit:contain;object-position:center;
+}
+body[data-page=home] #vodBackdrop195 img.appLogoFallback242{width:26%}
