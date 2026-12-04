@@ -64,6 +64,7 @@ internal data class HomeVodPreview(
     val trailerKey: String?,
     val versions: Int,
     val backdrop: ImageBitmap?,
+    val fallbackPoster: ImageBitmap?,
     val logo: ImageBitmap?,
     val cast: List<HomeVodActor>,
 )
@@ -96,15 +97,20 @@ internal class HomeVodPreviewCache(
         }
         val metadata = details?.metadata
         val snapshot = trending?.snapshot
+        val cleanTitle = TitleNormalizer.normalizeForSearch(item.name).query.ifBlank { item.name }
         val title = metadata?.title?.takeIf(String::isNotBlank)
-            ?: snapshot?.localizedTitle?.takeIf(String::isNotBlank) ?: item.name
+            ?: snapshot?.localizedTitle?.takeIf(String::isNotBlank) ?: cleanTitle
         val searchTitle = snapshot?.canonicalTitle?.takeIf(String::isNotBlank)
-            ?: TitleNormalizer.normalize(item.name).query.ifBlank { title }
+            ?: cleanTitle
         val backdropUrls = listOfNotNull(
             MetadataImages.backdrop(metadata?.backdropPath, size = "w1280"),
             MetadataImages.backdrop(snapshot?.backdropPath, size = "w1280"),
             item.backdropUrl,
+        ).distinct()
+        val posterUrls = listOfNotNull(
             item.posterUrl,
+            MetadataImages.poster(metadata?.posterPath),
+            MetadataImages.poster(snapshot?.posterPath),
         ).distinct()
         val logoUrl = MetadataImages.logo(metadata?.logoPath)
         val actors = MetadataCast.parse(metadata?.castJson).take(6)
@@ -118,6 +124,10 @@ internal class HomeVodPreviewCache(
             val cast = actors.map { actor ->
                 async { HomeVodActor(actor.name, loadImage(MetadataImages.profile(actor.profilePath), 96, 96)) }
             }
+            val wideArt = backdrop.await()
+            val fallbackPoster = if (wideArt == null) {
+                posterUrls.firstNotNullOfOrNull { loadImage(it, 480, 720) }
+            } else null
             HomeVodPreview(
                 item = item,
                 metadata = metadata,
@@ -128,13 +138,15 @@ internal class HomeVodPreviewCache(
                 trailerKey = metadata?.trailerKey?.takeIf(String::isNotBlank)
                     ?: snapshot?.trailerKey?.takeIf(String::isNotBlank),
                 versions = details?.versions ?: 1,
-                backdrop = backdrop.await(),
+                backdrop = wideArt,
+                fallbackPoster = fallbackPoster,
                 logo = logo.await(),
                 cast = cast.map { it.await() },
             )
         }
         val incomplete = metadata == null || (logoUrl != null && preview.logo == null) ||
             (backdropUrls.isNotEmpty() && preview.backdrop == null) ||
+            (preview.backdrop == null && posterUrls.isNotEmpty() && preview.fallbackPoster == null) ||
             actors.zip(preview.cast).any { (actor, art) -> actor.profilePath != null && art.photo == null }
         val ttl = if (incomplete) 30_000L else 10 * 60_000L
         cache.put(Request(item, snapshot?.tmdbId), Entry(preview, SystemClock.elapsedRealtime() + ttl))

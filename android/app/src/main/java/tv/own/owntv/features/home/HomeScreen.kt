@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -534,9 +535,22 @@ fun HomeScreen(
     Box(modifier.fillMaxSize()) {
         if (!hasFocusedVod) trendingItem?.let { TrendingBackdrop(it, folded = false, modifier = Modifier.align(Alignment.TopEnd)) }
         if (!hasFocusedVod) posterItem?.let { TrendingBackdrop(it, folded = true, modifier = Modifier.align(Alignment.TopEnd)) }
-        vodPanel?.backdrop?.let { art ->
-            Image(bitmap = art, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).height(620.mpx).dissolveEdges(start = 0.34f, bottom = 0.38f))
+        vodPanel?.let { panel ->
+            val wideArt = panel.backdrop
+            val poster = panel.fallbackPoster
+            if (wideArt != null) {
+                Image(bitmap = wideArt, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).height(620.mpx).dissolveEdges(start = 0.34f, bottom = 0.38f))
+            } else {
+                val artwork = Modifier.align(Alignment.TopEnd)
+                    .padding(top = 55.mpx, end = 135.mpx).width(390.mpx).height(435.mpx)
+                if (poster != null) {
+                    Image(bitmap = poster, contentDescription = null, contentScale = ContentScale.Fit, modifier = artwork)
+                } else {
+                    Image(painter = painterResource(R.drawable.illyrian_start_logo), contentDescription = null,
+                        contentScale = ContentScale.Inside, modifier = artwork)
+                }
+            }
         }
         CompositionLocalProvider(
             LocalBringIntoViewSpec provides homeBringIntoViewSpec,

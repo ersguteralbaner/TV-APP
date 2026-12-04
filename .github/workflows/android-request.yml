@@ -122,11 +122,55 @@ jobs:
               return 'TitleNormalizer.kt\t' + pattern.replace(chr(92), chr(92) * 2) + '\n'
           assert inventory.count(prefix_literal(old_prefix)) == 1
           manifest.write_text(inventory.replace(prefix_literal(old_prefix), prefix_literal(new_prefix)))
+          # Prefer the title before a bracketed release year in provider-labelled searches.
+          p = base / 'metadata/TitleNormalizer.kt'
+          s = p.read_text()
+          anchor = '    fun normalize(raw: String): Normalized {'
+          search_normalizer = r'''
+              private val datedLabel = Regex("""^(.+?)\s*(?:\(((?:19|20)\d{2})\)|\[((?:19|20)\d{2})\])\s+(.+)$""")
+              private val titleContinuation = Regex("""^(?:part|teil|chapter|kapitel|volume|vol\.?|and|und)\b""", RegexOption.IGNORE_CASE)
+
+              fun normalizeForSearch(raw: String): Normalized {
+                  val match = datedLabel.matchEntire(raw.trim()) ?: return normalize(raw)
+                  if (titleContinuation.containsMatchIn(match.groupValues[4])) return normalize(raw)
+                  val title = normalize(match.groupValues[1]).query
+                  if (title.isBlank()) return normalize(raw)
+                  val year = match.groupValues[2].ifEmpty { match.groupValues[3] }.toInt()
+                  return Normalized(title, year)
+              }
+
+          '''
+          # Keep the Kotlin indentation when the workflow heredoc is extracted on Windows.
+          import textwrap
+          block = textwrap.indent(textwrap.dedent(search_normalizer), '    ')
+          assert s.count(anchor) == 1
+          p.write_text(s.replace(anchor, block + anchor))
+          inventory = manifest.read_text()
+          for pattern in re.findall(r'Regex\("""([^"]+)"""', block):
+              inventory += '1\tregex\tcore/src/main/java/tv/own/owntv/core/metadata/' + prefix_literal(pattern)
+          manifest.write_text(inventory)
+
+
           replace_checked('metadata/MetadataRepository.kt', [
               ('* 2 = a trailing " - CAM" (and kin) stripped from the search title.',
                '* 2 = trailing release tags stripped; 3 = wrapped playlist prefixes stripped.'),
-              ('MATCH_HEURISTICS_VERSION = 2', 'MATCH_HEURISTICS_VERSION = 3'),
+              ('MATCH_HEURISTICS_VERSION = 2', 'MATCH_HEURISTICS_VERSION = 4'),
+              ('val norm = TitleNormalizer.normalize(rawName)\n        return ResolvedQuery(norm.query, providerYear ?: norm.year, isOverride = false)',
+               'val norm = TitleNormalizer.normalizeForSearch(rawName)\n        val original = TitleNormalizer.normalize(rawName).query\n        return ResolvedQuery(norm.query, providerYear ?: norm.year, isOverride = false,\n            fallbackQuery = original.takeIf { it.isNotBlank() && it != norm.query })'),
+              ('val isOverride: Boolean)', 'val isOverride: Boolean, val fallbackQuery: String? = null)'),
           ])
+          p = base / 'metadata/MetadataRepository.kt'
+          s = p.read_text()
+          anchor = 'else pickBest(q.query, q.year, hits)\n        if (best == null) {'
+          assert s.count(anchor) == 2
+          for method in ('searchMovie', 'searchTv'):
+              fallback = ('else pickBest(q.query, q.year, hits) ?: q.fallbackQuery?.let { query ->\n'
+                          f'            val extra = runCatching {{ provider.{method}(query, q.year, includeAdult) }}.getOrNull() ?: return null\n'
+                          '            pickBest(query, q.year, extra)\n'
+                          '        }\n        if (best == null) {')
+              s = s.replace(anchor, fallback, 1)
+          p.write_text(s)
+
           replace_checked('trending/TrendingMatcher.kt', [
               ('MAX_PER_MEDIA_TYPE = 10', 'MAX_PER_MEDIA_TYPE = 20'),
               ('MAX_TOTAL = 10', 'MAX_TOTAL = 40'),
