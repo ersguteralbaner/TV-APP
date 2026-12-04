@@ -438,6 +438,7 @@ fun HomeScreen(
 
     val hero = state.heroItems.getOrNull(state.activeHeroIndex)
     val density = LocalDensity.current
+    val shelfNavigation = remember { HomeShelfNavigation() }
     val shelfEdge = with(density) { 8.mpx.toPx() }
     // A row enters from the nearest edge, with both its heading and captions inside the viewport.
     val homeBringIntoViewSpec = remember(shelfEdge) {
@@ -497,14 +498,20 @@ fun HomeScreen(
             Image(bitmap = art, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).height(620.mpx).dissolveEdges(start = 0.34f, bottom = 0.38f))
         }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides homeBringIntoViewSpec,
+            LocalHomeShelfNavigation provides shelfNavigation,
+        ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (hasFocusedVod) 490.mpx else 0.dp)
+                    .onPreviewKeyEvent {
+                        shelfNavigation.anchorX = null
+                        false
+                    }
                     .onFocusChanged { if (it.hasFocus) onChildFocused() }
-                    // ▶ out of the rail comes back to the card it left from (rail carry-over): every level
-                    // of the list remembers its focused child.
+                    // ▶ out of the rail comes back to the card tracked by Home.
                     .focusGroup(),
                 state = listState,
                 contentPadding = PaddingValues(top = if (hasFocusedVod || fullBleed || posterItem != null) 0.dp else NoHeroTop, bottom = 48.mpx),
@@ -1305,10 +1312,12 @@ private fun KeepWatchingRow(
     val h = if (big) 216 else 189
     Column(modifier) {
         HomeRowHeader(title, small = if (big) null else items.size.toString(), start = start, big = big)
+        val shelf = rememberHomeShelfFocus()
         LazyRow(
+            state = shelf.state,
             horizontalArrangement = Arrangement.spacedBy((if (big) 24 else 20).mpx),
             contentPadding = PaddingValues(start = start, end = 64.mpx),
-            modifier = Modifier.focusRestorer().focusGroup(),
+            modifier = shelf.modifier,
         ) {
             itemsIndexed(items, key = { _, item -> item.heroKey() }) { index, item ->
                 val meta = metadata[item.heroKey()]
@@ -1333,6 +1342,7 @@ private fun KeepWatchingRow(
                     progress = item.durationMs.takeIf { it > 0 }?.let { item.positionMs.toFloat() / it },
                     modifier = Modifier
                         .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                        .then(shelf.card(index))
                         .tracked(track = track)
                         .onFocusChanged { onCardFocusChanged(index, it.hasFocus) },
                 ) {
@@ -1444,10 +1454,12 @@ private fun ContinuePosterRow(
 ) {
     Column(modifier) {
         HomeRowHeader(title, small = items.size.toString(), start = start)
+        val shelf = rememberHomeShelfFocus()
         LazyRow(
+            state = shelf.state,
             horizontalArrangement = Arrangement.spacedBy(20.mpx),
             contentPadding = PaddingValues(start = start, end = 64.mpx),
-            modifier = Modifier.focusRestorer().focusGroup(),
+            modifier = shelf.modifier,
         ) {
             itemsIndexed(items, key = { _, item -> item.stableKey }) { index, item ->
                 StagePoster(
@@ -1458,6 +1470,7 @@ private fun ContinuePosterRow(
                     height = 294.mpx,
                     modifier = Modifier
                         .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                        .then(shelf.card(index))
                         .tracked(track = track)
                         .onFocusChanged { if (it.hasFocus) onFocus() },
                 ) {
@@ -1487,10 +1500,12 @@ private fun <T> FavoritePosterRow(
 ) {
     Column(modifier) {
         HomeRowHeader(title, small = items.size.toString(), start = start)
+        val shelf = rememberHomeShelfFocus()
         LazyRow(
+            state = shelf.state,
             horizontalArrangement = Arrangement.spacedBy(20.mpx),
             contentPadding = PaddingValues(start = start, end = 64.mpx),
-            modifier = Modifier.focusRestorer().focusGroup(),
+            modifier = shelf.modifier,
         ) {
             itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
                 StagePoster(
@@ -1501,6 +1516,7 @@ private fun <T> FavoritePosterRow(
                     height = 294.mpx,
                     modifier = Modifier
                         .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                        .then(shelf.card(index))
                         .tracked(track = track)
                         .onFocusChanged { if (it.hasFocus) { onItemFocused(item); onFocus() } },
                 ) {
@@ -1552,10 +1568,12 @@ private fun TrendingPosterRow(
     Column(homeShelfVisibility()) {
         HomeRowHeader(title, small = null, start = start)
         Spacer(Modifier.height(headerGap))
+        val shelf = rememberHomeShelfFocus()
         LazyRow(
+            state = shelf.state,
             horizontalArrangement = Arrangement.spacedBy(20.mpx),
             contentPadding = PaddingValues(start = start, end = 64.mpx),
-            modifier = Modifier.focusRestorer().focusGroup(),
+            modifier = shelf.modifier,
         ) {
             itemsIndexed(items, key = { _, item -> item.stableKey }) { index, item ->
                 StagePoster(
@@ -1570,6 +1588,7 @@ private fun TrendingPosterRow(
                     rating = item.snapshot.rating?.let(::ratingText),
                     modifier = Modifier
                         .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                        .then(shelf.card(index))
                         .tracked(track = track)
                         .onFocusChanged {
                             if (it.hasFocus) {

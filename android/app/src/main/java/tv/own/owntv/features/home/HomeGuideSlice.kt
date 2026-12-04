@@ -1,7 +1,6 @@
 package tv.own.owntv.features.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -69,10 +67,12 @@ fun HomeLiveRow(
     if (shown.isEmpty()) return
     Column(modifier) {
         HomeRowHeader(title, small = if (onNow) stringResource(R.string.home_row_on_now) else null, start = start)
+        val shelf = rememberHomeShelfFocus()
         LazyRow(
+            state = shelf.state,
             horizontalArrangement = Arrangement.spacedBy(20.mpx),
             contentPadding = PaddingValues(start = start, end = 64.mpx),
-            modifier = Modifier.focusRestorer().focusGroup(),
+            modifier = shelf.modifier,
         ) {
             itemsIndexed(shown, key = { _, c -> c.id }) { index, channel ->
                 OnNowCard(
@@ -82,6 +82,7 @@ fun HomeLiveRow(
                     onClick = { onChannelClick(channel.id, shown) },
                     modifier = Modifier
                         .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                        .then(shelf.card(index))
                         .tracked(track = track)
                         .onFocusChanged { if (it.hasFocus) onFocus() },
                 )

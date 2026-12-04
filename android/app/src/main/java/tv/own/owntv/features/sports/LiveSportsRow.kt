@@ -1,6 +1,5 @@
 package tv.own.owntv.features.sports
 
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +20,7 @@ import androidx.tv.material3.Text
 import tv.own.owntv.R
 import tv.own.owntv.core.sports.SportsConfig
 import tv.own.owntv.core.sports.model.Match
+import tv.own.owntv.features.home.rememberHomeShelfFocus
 import tv.own.owntv.features.home.tracked
 import tv.own.owntv.ui.theme.StageColors
 import tv.own.owntv.ui.theme.mpx
@@ -51,8 +50,10 @@ fun LiveSportsRow(
         ) {
             Text(stringResource(R.string.sports_title), style = stageText(26, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        val shelf = rememberHomeShelfFocus()
         LazyRow(
-            Modifier.focusRestorer().focusGroup(),
+            state = shelf.state,
+            modifier = shelf.modifier,
             contentPadding = PaddingValues(start = start, end = 64.mpx, top = 6.mpx, bottom = 6.mpx),
             horizontalArrangement = Arrangement.spacedBy(18.mpx),
         ) {
@@ -64,6 +65,7 @@ fun LiveSportsRow(
                     onHold = { onOpenMatch(m) },
                     modifier = Modifier
                         .then(if (i == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                        .then(shelf.card(i))
                         .tracked(track = track)
                         .onFocusChanged { if (it.hasFocus) onFocus() },
                 )
