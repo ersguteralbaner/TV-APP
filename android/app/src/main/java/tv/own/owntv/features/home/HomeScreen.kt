@@ -308,7 +308,7 @@ fun HomeScreen(
     // A Keep watching card plays its preview only after 3 s of continuous focus (the dwell below).
     var previewIndex by remember { mutableStateOf(-1) }
     var focusedHeroIndex by remember { mutableStateOf(-1) }
-    val orderedRows = state.config.visibleOrder
+    val orderedRows = state.config.visibleOrder.sortedBy { it != HomeRow.LIVE_SPORTS }
     val heroVisible = HomeRow.HERO in orderedRows
     val hasNonHeroContent = state.recentMovies.isNotEmpty() || state.recentSeries.isNotEmpty() ||
         orderedRows.any { it != HomeRow.HERO && rowHasData(it, state, sportsCards.size) }
@@ -340,6 +340,11 @@ fun HomeScreen(
     // The control that last had focus on Home, so ▶ out of the rail comes back to exactly it (rail
     // carry-over). Compose's own restorer cannot follow a card inside a lazy row inside a lazy column.
     var lastFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(sportsCards.isNotEmpty()) {
+        // Scores arrive independently of the library. Reveal the new first row on an untouched Home.
+        if (sportsCards.isNotEmpty() && lastFocus == null) listState.scrollToItem(0)
+    }
+
     val track: (FocusRequester) -> Unit = { lastFocus = it }
     var actionTarget by remember { mutableStateOf<HomeActionTarget?>(null) }
     var actionMetadata by remember { mutableStateOf<MetadataCacheEntity?>(null) }

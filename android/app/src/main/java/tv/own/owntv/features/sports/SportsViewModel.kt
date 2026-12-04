@@ -45,7 +45,6 @@ import tv.own.owntv.core.sports.SportsBoard
 import tv.own.owntv.core.sports.SportsCalendar
 import tv.own.owntv.core.sports.SportsCatalog
 import tv.own.owntv.core.sports.SportsTeams
-import tv.own.owntv.core.sports.SportsHomeRow
 import tv.own.owntv.core.sports.SportsConfig
 import tv.own.owntv.core.sports.SportsMemory
 import tv.own.owntv.core.sports.SportsRepository
@@ -60,7 +59,9 @@ import tv.own.owntv.core.sports.model.MatchSummary
 import tv.own.owntv.core.sports.model.StandingsTable
 import tv.own.owntv.core.sports.model.Sport
 import tv.own.owntv.core.sports.model.Team
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.YearMonth
 import java.util.Locale
 
@@ -320,21 +321,17 @@ class SportsViewModel(
 
     // --- The Home row --------------------------------------------------------------------------------
 
-    /**
-     * The Home "Live sports" row: followed matches while one is live or kicks off within the hour (core's
-     * `SportsHomeRow`) — the leagues the profile chose and its teams, never "All sports"' every league.
-     * No channels (found per match). Asks for scores only while collected, and only after
-     * [HOME_ROW_DELAY_MS], so opening the app is never slowed by it.
-     */
-    val homeRow: StateFlow<List<Match>> = flow {
-        delay(HOME_ROW_DELAY_MS)
-        emitAll(
-            // In the user's order (Settings → Sports and leagues), live first within it, then by kick-off.
-            combine(repository.observe(Demand.HomeRow), config) { b, c ->
-                SportsHomeRow.items(b, c, c.leagues.toSet(), System.currentTimeMillis())
-                    .sortedWith(compareBy<Match>({ c.rankOf(it.sport, it.feed).first }, { c.rankOf(it.sport, it.feed).second }, { !it.isLive }, { it.startMs }))
-            },
-        )
+    /** Home's scoreboard uses the profile's enabled leagues and does not request channel matches. */
+    val homeRow: StateFlow<List<Match>> = combine(repository.observe(Demand.HomeRow), config) { board, config ->
+        val zone = ZoneId.systemDefault()
+        val date = LocalDate.now(zone)
+        val leagues = config.followedLeagues()
+        board.matches
+            .filter { match ->
+                match.feed in leagues && (match.isLive ||
+                    Instant.ofEpochMilli(match.startMs).atZone(zone).toLocalDate() == date)
+            }
+            .sortedWith(compareBy<Match>({ !it.isLive }, { it.startMs }, { it.key }))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // --- The match page ------------------------------------------------------------------------------
@@ -613,7 +610,6 @@ class SportsViewModel(
     }
 
     companion object {
-        private const val HOME_ROW_DELAY_MS = 3_000L
 
         fun reminderKey(startMs: Long, title: String) = "$startMs|$title"
     }
