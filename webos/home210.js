@@ -91,8 +91,72 @@ function homeWithPersonal220(rows,catalogue,signature){
  let {recent,movies,series}=homePersonal220;
  return [['Weiterschauen',recent],...rows,['Favoriten · Filme',movies],['Favoriten · Serien',series]];
 }
-function homePaint220(rows,epoch,owner,signature){if(epoch!==homeEpoch210||db!==owner||page!=='home'||signature!==homeStamp220())return;let list=$('items'),oldFocus=document.activeElement,wasFocused=list.contains(oldFocus),remembered=oldFocus?._channel80?key(oldFocus._channel80):memoryMap190().get(scope190())?.id,scroll=list.scrollTop;
- let existing=new Map(Array.from(list.querySelectorAll('.shelf')).map(r=>[r.querySelector('h2').textContent,r])),kept=new Set();for(let [title,items] of rows){if(!items.length)continue;let row=existing.get(title),ids=items.map(key);if(!row||Array.from(row.querySelectorAll('.shelfCards button')).length!==items.length||Array.from(row.querySelectorAll('.shelfCards button')).some((b,i)=>b._channel80!==items[i])){let fresh=homeRow210(list,title,items,row||null);if(row)row.remove();row=fresh}kept.add(row);let pos=Array.from(kept).length-1;if(list.children[pos]!==row)list.insertBefore(row,list.children[pos]||null)}for(let el of Array.from(list.children))if(!kept.has(el))el.remove();let items=rows.flatMap(r=>r[1]),initial=items.find(c=>key(c)===remembered)||items[0];if(wasFocused){let b=Array.from(list.querySelectorAll('.shelfCards button')).find(x=>mediaId190(x)===remembered);if(b){list.scrollTop=scroll;if(document.activeElement!==b)focusHomeShelf190(b);else revealHomeShelf190(b)}}// The hero text can survive navigation even though the backdrop was cleared.
+// Sports updates independently of the daily VOD index.
+let homeSportsTimer241;
+const homeSportsCache241=new WeakMap();
+function homeSportOrder241(events,today){
+ return events.filter(e=>Number.isFinite(Date.parse(e.date))&&(eventState(e)==='in'||dayISO(new Date(e.date))===today))
+  .sort((a,b)=>Number(eventState(b)==='in')-Number(eventState(a)==='in')||Date.parse(a.date)-Date.parse(b.date));
+}
+function homeSportShelf241(list,events){
+ let shelf=list.querySelector('.homeSports241'),focus=document.activeElement;
+ if(!events.length){
+  if(shelf?.contains(focus)){
+   const next=shelf.nextElementSibling?.querySelector('button')||buttons80.home;
+   next.focus({preventScroll:true});
+  }
+  shelf?.remove();
+  return;
+ }
+ if(!shelf){
+  shelf=node('div');shelf.className='shelf homeSports241';
+  const cards=node('div');cards.className='shelfCards sportShelf50';
+  shelf.append(node('h2','Sport heute'),cards);list.prepend(shelf);
+ }
+ const cards=shelf.querySelector('.shelfCards');
+ const previous=[...cards.children],focusedId=focus?._homeSportId,scroll=cards.scrollLeft;
+ const signature=JSON.stringify([sportConfig().spoiler,events]);
+ if(shelf._homeSportSignature===signature)return;
+ shelf._homeSportSignature=signature;
+ const byId=new Map(previous.map(card=>[card._homeSportId,card]));
+ events.forEach((event,index)=>{
+  const id='home-sport:'+eventID(event),fresh=scoreCard(event),old=byId.get(id);
+  const card=old||fresh;card._homeSportId=id;
+  if(old){card.onclick=fresh.onclick;card.replaceChildren(...fresh.childNodes);byId.delete(id)}
+  if(cards.children[index]!==card)cards.insertBefore(card,cards.children[index]||null);
+ });
+ for(const card of byId.values())card.remove();
+ if(previous.includes(focus)){
+  const next=[...cards.children].find(card=>card._homeSportId===focusedId)||cards.firstElementChild;
+  cards.scrollLeft=scroll;
+  if(next!==document.activeElement&&!modal190()&&!fullscreen182()&&overlay50.hidden)focusHomeShelf190(next);
+ }
+}
+function startHomeSport241(owner,list,valid){
+ clearTimeout(homeSportsTimer241);
+ const refresh=async()=>{
+  if(!valid())return;
+  const leagues=enabled186(),today=dayISO(),key=today+'|'+leagues.join(',');
+  if(!leagues.length){homeSportShelf241(list,[]);return}
+  let entry=homeSportsCache241.get(owner);
+  if(!entry||entry.key!==key){entry={key,events:[],at:0};homeSportsCache241.set(owner,entry)}
+  homeSportShelf241(list,homeSportOrder241(entry.events,today));
+  if(Date.now()-entry.at>=60000){
+   if(!entry.job)entry.job=boards50(leagues,today).then(result=>{
+    if(result.fail<leagues.length)entry.events=result.events;
+    entry.at=Date.now();
+   }).finally(()=>{entry.job=null});
+   await entry.job;
+   if(!valid())return;
+   homeSportShelf241(list,homeSportOrder241(entry.events,today));
+  }
+  homeSportsTimer241=setTimeout(refresh,60000);
+ };
+ refresh();
+}
+function homePaint220(rows,epoch,owner,signature){if(epoch!==homeEpoch210||db!==owner||page!=='home'||signature!==homeStamp220())return;let list=$('items'),oldFocus=document.activeElement,wasFocused=list.contains(oldFocus),remembered=mediaId190(oldFocus)||memoryMap190().get(scope190())?.id,scroll=list.scrollTop;
+ let sportShelf=list.querySelector('.homeSports241');
+ let existing=new Map(Array.from(list.querySelectorAll('.shelf:not(.homeSports241)')).map(r=>[r.querySelector('h2').textContent,r])),kept=new Set(sportShelf?[sportShelf]:[]);for(let [title,items] of rows){if(!items.length)continue;let row=existing.get(title),ids=items.map(key);if(!row||Array.from(row.querySelectorAll('.shelfCards button')).length!==items.length||Array.from(row.querySelectorAll('.shelfCards button')).some((b,i)=>b._channel80!==items[i])){let fresh=homeRow210(list,title,items,row||null);if(row)row.remove();row=fresh}kept.add(row);let pos=Array.from(kept).length-1;if(list.children[pos]!==row)list.insertBefore(row,list.children[pos]||null)}for(let el of Array.from(list.children))if(!kept.has(el))el.remove();let items=rows.flatMap(r=>r[1]),initial=items.find(c=>key(c)===remembered)||items[0];if(wasFocused){let b=Array.from(list.querySelectorAll('.shelfCards button')).find(x=>mediaId190(x)===remembered);if(b){list.scrollTop=scroll;if(document.activeElement!==b)focusHomeShelf190(b);else revealHomeShelf190(b)}}// The hero text can survive navigation even though the backdrop was cleared.
  if(!wasFocused||!list.contains(document.activeElement)||!hero.firstElementChild
     ||(lastHomeVod220&&lastHomeVod220.backdropReset!==backdropResetEpoch195)){showHomeHero220(homeInitialHero220(items,initial))}warmHome230(list);if(!list.children.length)list.append(db.sources.length?node('p','Keine passenden Home-Inhalte.'):button('＋ Playlist hinzufügen',()=>show('settings')))}
 // Incremental title index: compute language and normalized title once per eligible item.
@@ -122,6 +186,7 @@ homeStage=function(){
  if(!db.sources.length){
   list.replaceChildren(button('＋ Playlist hinzufügen',()=>show('settings')));
   heroFor(null);
+  startHomeSport241(owner,list,valid);
   ready();
   return;
  }
@@ -131,11 +196,13 @@ homeStage=function(){
  if(cached){
   homePrepared220={...cached,owner,catalogue,signature};
   paint(cached.rows);
+  startHomeSport241(owner,list,valid);
   ready();
   if(Date.now()-cached.at<HOME_MATCH_TTL220)return;
  }else{
   list.replaceChildren(node('p','Home-Inhalte werden vorbereitet …'));
   heroFor(null);
+  startHomeSport241(owner,list,valid);
  }
  setTimeout(()=>{
   if(!valid())return;

@@ -6,7 +6,7 @@ let pageFilters190=new WeakMap(),viewOwner190=db,grid190=null, raf190=0, restori
 const prefs190=()=>db.navigation190||(db.navigation190={previewOnOk:false,swap:false,numbers:true,numberKeys:true,upSkip:10,downSkip:10,seekStep:10});
 function memoryMap190(){if(!memory190.has(db))memory190.set(db,new Map());return memory190.get(db)}
 function scope190(){return JSON.stringify([page,$('providers').value,$('groups').value,$('search').value,episodeView100&&ep184?key(ep184.c):'',episodeView100&&ep184?ep184.season:''])}
-function mediaId190(b){return b?._episode184?.media.url|| (b?._channel80?key(b._channel80):null)}
+function mediaId190(b){return b?._homeSportId||b?._episode184?.media.url|| (b?._channel80?key(b._channel80):null)}
 function remember190(b){let id=mediaId190(b);if(id&&list190.contains(b))memoryMap190().set(scope190(),{id,scroll:list190.scrollTop})}
 function navFocus190(b){if(!b)return false;let old=restoring190;restoring190=true;try{b.focus({preventScroll:true})}finally{restoring190=old}return document.activeElement===b}
 function cancelPreview190(){clearTimeout(preview190);preview190=null}
