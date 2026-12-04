@@ -20,17 +20,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Require persistent APK signing credentials
-        shell: bash
+      - name: Require the shared Android signing key
         env:
-          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          FINGERPRINT: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          if [[ -z "${ANDROID_SIGNING_KEYSTORE_BASE64:-}" || -z "${KEYSTORE_PASSWORD:-}" || -z "${KEY_ALIAS:-}" || -z "${KEY_PASSWORD:-}" ]]; then
-            echo "::error::Configure the persistent ANDROID_SIGNING_* secrets before publishing an APK."
+          if [[ -z "${KEYSTORE:-}" || -z "${PASSWORD:-}" || ! "${FINGERPRINT:-}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Run scripts/ILLYRIAN-Android-Signing.ps1 once before publishing."
             exit 1
           fi
       - uses: actions/setup-java@v4
@@ -318,38 +316,34 @@ jobs:
                   raise SystemExit('TMDB weekly feed network failure: ' + media) from None
           PY
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compile Android TV debug APK
-        # Rebuild 2.3.8 with language-ranked variants and all-language fallback.
+      - name: Build, sign and verify the Android TV APK
         working-directory: android
-        run: |
-          echo "Runner resources:"
-          free -h
-          nproc
-          df -h .
-          # One bounded JVM for Kotlin and Gradle; avoid a separate 8 GB compiler daemon.
-          bash ./gradlew :app:assembleStandardDebug --stacktrace --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false
-      - name: Sign and verify APK with the persistent key
         shell: bash
         env:
-          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          FINGERPRINT: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
           umask 077
           signing_dir="$(mktemp -d)"
           trap 'rm -rf "$signing_dir"' EXIT
-          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/keystore"
+          printf '%s' "$KEYSTORE" | base64 --decode > "$signing_dir/illyrian.p12"
+          printf 'password=%s\n' "$PASSWORD" > "$signing_dir/signing.properties"
+          export ILLYRIAN_SIGNING_CONFIG="$signing_dir/signing.properties"
+          unset KEYSTORE PASSWORD
+          bash ./gradlew :app:assembleStandardDebug --stacktrace --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$apksigner"
-          mapfile -t apks < <(find android/app/build/outputs/apk/standard/debug -name '*.apk' -type f)
+          mapfile -t apks < <(find app/build/outputs/apk/standard/debug -name '*.apk' -type f)
           test "${#apks[@]}" -eq 1
-          "$apksigner" sign --ks "$signing_dir/keystore" --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --out "$signing_dir/signed.apk" "${apks[0]}"
-          "$apksigner" verify --print-certs "$signing_dir/signed.apk"
-          mv "$signing_dir/signed.apk" "${apks[0]}"
+          result="$("$apksigner" verify --print-certs "${apks[0]}")"
+          actual="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}' <<< "$result")"
+          if [[ "$actual" != "$FINGERPRINT" ]]; then
+            echo "::error::APK certificate differs from the registered ILLYRIAN certificate."
+            exit 1
+          fi
+          printf 'Verified APK signer %s\n' "$actual"
       - uses: actions/upload-artifact@v4
         with:
           name: ILLYRIAN-IPTV-AndroidTV-debug
