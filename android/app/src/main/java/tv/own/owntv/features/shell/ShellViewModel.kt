@@ -158,7 +158,7 @@ class ShellViewModel(
 
     /** Custom accent hex ("#52DBC8"); blank = the preset above is in effect. */
     val customAccent: StateFlow<String> = settings.customAccent
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "#C71042")
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "#BD0809")
 
     /** Focus ring color hex; blank = follow the accent. */
     val focusHighlight: StateFlow<String> = settings.focusHighlight

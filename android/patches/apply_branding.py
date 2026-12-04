@@ -115,12 +115,16 @@ settings = core / 'java/tv/own/owntv/core/settings/SettingsRepository.kt'
 settings_text = settings.read_text()
 old_accent = 'val customAccent: Flow<String> = prefsFlow { it[Keys.ACCENT_CUSTOM] ?: "" }'
 new_accent = '''val customAccent: Flow<String> = prefsFlow { prefs ->
-        prefs[Keys.ACCENT_CUSTOM] ?: if (prefs[Keys.ACCENT] == null) "#C71042" else ""
+        prefs[Keys.ACCENT_CUSTOM] ?: if (prefs[Keys.ACCENT] == null) "#BD0809" else ""
     }'''
 assert settings_text.count(old_accent) == 1
-settings.write_text(settings_text.replace(old_accent, new_accent))
+# Preserve launcher aliases for upgrades while ignoring icon choices in older preferences and backups.
+old_icon = 'val appIcon: Flow<AppIcon> = prefsFlow { prefs -> AppIcon.fromStored(prefs[Keys.APP_ICON]) }'
+fixed_icon = 'val appIcon: Flow<AppIcon> = prefsFlow { AppIcon.DEFAULT }'
+assert settings_text.count(old_icon) == 1
+settings.write_text(settings_text.replace(old_accent, new_accent).replace(old_icon, fixed_icon))
 
 
 safe_literals = Path("android-core/tools/i18n/safe_literals.txt")
 with safe_literals.open("a", encoding="utf-8") as inventory:
-    inventory.write("1\ttechnical\tcore/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt\t#C71042\n")
+    inventory.write("1\ttechnical\tcore/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt\t#BD0809\n")

@@ -70,13 +70,6 @@ fun BackupScreen(
 ) {
     val vm: BackupViewModel = koinViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
-    // A restore can bring a different icon colour than the launcher shows: offer the restart.
-    val restoredIcon by vm.restoredIcon.collectAsStateWithLifecycle()
-    val appliedIcon = tv.own.owntv.ui.components.rememberAppliedIcon()
-    restoredIcon?.takeIf { it != appliedIcon }?.let { icon ->
-        tv.own.owntv.ui.components.AppIconRestartDialog(icon, onDismiss = vm::clearRestoredIcon)
-    }
-
     var browser by remember { mutableStateOf(BrowseMode.FOLDER) } // which picker
     var showBrowser by remember { mutableStateOf(false) }
     var showExportPicker by remember { mutableStateOf(false) }
