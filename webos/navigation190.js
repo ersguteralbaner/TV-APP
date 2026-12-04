@@ -217,11 +217,41 @@ function quickList190(history){
 }
 // All dismissal paths clear the HUD class, including profile changes/fullscreen exit.
 new MutationObserver(()=>{if(!$('playerDialog60')?.classList.contains('quickDrawer196'))hud60.classList.remove('quickOpen196')}).observe(hud60,{childList:true});
+// Keep the initial column when an intermediate shelf ends before it.
+let homeColumn190=null;
+function homeCardCenter190(card){const r=card.getBoundingClientRect();return (r.left+r.right)/2}
 function channelKey190(e){return ['ChannelUp','ChannelDown','MediaChannelUp','MediaChannelDown'].includes(e.key)?(/Up$/.test(e.key)?1:-1):e.keyCode===427?1:e.keyCode===428?-1:0}
 function consume190(e){e.preventDefault();e.stopImmediatePropagation()}
 let paging190=null;
-window.addEventListener('keydown',e=>{if(e.isComposing)return;if(modal190()){let dialog=$('playerDialog60')||(!editor.hidden?editor:null)||($('profileEditor70')&&!$('profileEditor70').hidden?$('profileEditor70'):null);let a=document.activeElement;if(dialog?._quickMove190){let ch=channelKey190(e);if(ch){consume190(e);dialog._quickMove190(ch>0?-(Number(prefs190().upSkip)||10):Number(prefs190().downSkip)||10);return}if(['ArrowUp','ArrowDown'].includes(e.key)){consume190(e);dialog._quickMove190(e.key==='ArrowUp'?-1:1);return}if(['ArrowLeft','ArrowRight'].includes(e.key)){consume190(e);if(!e.repeat)dialog._quickHorizontal196(e.key==='ArrowLeft');return}}if(dialog&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)&&!['INPUT','SELECT','TEXTAREA'].includes(a.tagName)){let b=nearest80(dialog.querySelectorAll('button,input,textarea,select,[tabindex="0"]'),a,e.key);consume190(e);if(b){b.focus();b.scrollIntoView({block:'nearest',inline:'nearest'})}}return}let a=document.activeElement,k=e.key,ch=channelKey190(e),up=k==='ArrowUp',down=k==='ArrowDown',left=k==='ArrowLeft',right=k==='ArrowRight';if(fullscreen182()){if(current?.type==='live'&&(ch||hud60.hidden&&(up||down))){consume190(e);zapStep190(ch?ch>0:up);return}if(current?.type==='live'&&prefs190().numbers&&prefs190().numberKeys&&/^[0-9]$/.test(k)){consume190(e);number190=(number190+k).slice(-6);clearTimeout(numberTimer190);let owner=db;numberTimer190=setTimeout(()=>{let n=Number(number190);number190='';if(owner===db&&fullscreen182()){let all=channels.filter(c=>c.type==='live'&&!restricted70(c)&&Number(c.channelNumber)===n),target=all.find(c=>c.source===current?.source)||all[0];if(target)tune190(target);else status('Sendernummer nicht gefunden – ggf. Playlist aktualisieren')}},1000);return}if(current?.type==='live'&&hud60.hidden&&(left||right)){consume190(e);if(!e.repeat)quickList190(right);return}if(current?.type!=='live'&&hud60.hidden&&(left||right)){consume190(e);seek60((left?-1:1)*([5,10,15,30,60].includes(Number(prefs190().seekStep))?Number(prefs190().seekStep):10));showHud182(false);if(!bar60.disabled)bar60.focus();else controls60.querySelector('button')?.focus();return}return}
- if(page==='home'&&a.closest('.shelfCards')&&(up||down||left||right)){let shelf=a.closest('.shelf'),row=a.closest('.shelfCards'),cards=Array.from(row.querySelectorAll('button')),i=cards.indexOf(a),target=null;if(left||right){target=cards[i+(left?-1:1)];if(!target&&left)target=buttons80.home;}else{let next=up?shelf.previousElementSibling:shelf.nextElementSibling;if(next?.classList.contains('shelf')){let bs=Array.from(next.querySelectorAll('.shelfCards button')),x=a.getBoundingClientRect().left,best=Infinity;for(let b of bs){let distance=Math.abs(b.getBoundingClientRect().left-x);if(distance<best){best=distance;target=b}}}else if(up)target=hero.querySelector('.heroTrailer195')||hero.querySelector('button')||buttons80.home}consume190(e);if(target){if(target.closest('.shelfCards'))focusHomeShelf190(target);else target.focus()}return}
+window.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&e.keyCode!==38&&e.keyCode!==40)homeColumn190=null;if(modal190()){let dialog=$('playerDialog60')||(!editor.hidden?editor:null)||($('profileEditor70')&&!$('profileEditor70').hidden?$('profileEditor70'):null);let a=document.activeElement;if(dialog?._quickMove190){let ch=channelKey190(e);if(ch){consume190(e);dialog._quickMove190(ch>0?-(Number(prefs190().upSkip)||10):Number(prefs190().downSkip)||10);return}if(['ArrowUp','ArrowDown'].includes(e.key)){consume190(e);dialog._quickMove190(e.key==='ArrowUp'?-1:1);return}if(['ArrowLeft','ArrowRight'].includes(e.key)){consume190(e);if(!e.repeat)dialog._quickHorizontal196(e.key==='ArrowLeft');return}}if(dialog&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)&&!['INPUT','SELECT','TEXTAREA'].includes(a.tagName)){let b=nearest80(dialog.querySelectorAll('button,input,textarea,select,[tabindex="0"]'),a,e.key);consume190(e);if(b){b.focus();b.scrollIntoView({block:'nearest',inline:'nearest'})}}return}let a=document.activeElement,k=e.key,ch=channelKey190(e),up=k==='ArrowUp',down=k==='ArrowDown',left=k==='ArrowLeft',right=k==='ArrowRight';if(fullscreen182()){if(current?.type==='live'&&(ch||hud60.hidden&&(up||down))){consume190(e);zapStep190(ch?ch>0:up);return}if(current?.type==='live'&&prefs190().numbers&&prefs190().numberKeys&&/^[0-9]$/.test(k)){consume190(e);number190=(number190+k).slice(-6);clearTimeout(numberTimer190);let owner=db;numberTimer190=setTimeout(()=>{let n=Number(number190);number190='';if(owner===db&&fullscreen182()){let all=channels.filter(c=>c.type==='live'&&!restricted70(c)&&Number(c.channelNumber)===n),target=all.find(c=>c.source===current?.source)||all[0];if(target)tune190(target);else status('Sendernummer nicht gefunden – ggf. Playlist aktualisieren')}},1000);return}if(current?.type==='live'&&hud60.hidden&&(left||right)){consume190(e);if(!e.repeat)quickList190(right);return}if(current?.type!=='live'&&hud60.hidden&&(left||right)){consume190(e);seek60((left?-1:1)*([5,10,15,30,60].includes(Number(prefs190().seekStep))?Number(prefs190().seekStep):10));showHud182(false);if(!bar60.disabled)bar60.focus();else controls60.querySelector('button')?.focus();return}return}
+ if(page==='home'&&a.closest('.shelfCards')&&(up||down||left||right)){
+  const shelf=a.closest('.shelf'),row=a.closest('.shelfCards');
+  let target;
+  if(left||right){
+   const cards=Array.from(row.querySelectorAll('button')),i=cards.indexOf(a);
+   target=cards[i+(left?-1:1)]|| (left?buttons80.home:null);
+  }else{
+   const next=up?shelf.previousElementSibling:shelf.nextElementSibling;
+   if(next?.classList.contains('shelf')){
+    const x=homeColumn190?.target===a?homeColumn190.x:homeCardCenter190(a);
+    let best=Infinity;
+    for(const card of next.querySelectorAll('.shelfCards button')){
+     const distance=Math.abs(homeCardCenter190(card)-x);
+     if(distance<best){best=distance;target=card}
+    }
+    homeColumn190=target?{x,target}:null;
+   }else if(up){
+    homeColumn190=null;
+    target=hero.querySelector('.heroTrailer195')||hero.querySelector('button')||buttons80.home;
+   }
+  }
+  consume190(e);
+  if(target){
+   if(target.closest('.shelfCards'))focusHomeShelf190(target);
+   else target.focus();
+  }
+  return;
+ }
  if(page==='home'&&hero.contains(a)&&down){let mem=memoryMap190().get(scope190()),bs=Array.from(list190.querySelectorAll('.shelfCards button')),b=bs.find(x=>mediaId190(x)===mem?.id)||bs[0];if(b){consume190(e);focusHomeShelf190(b);return}}
  if(!list190.contains(a)||textField185(a))return;let g=grid190,i=g?Number(a.dataset.lazyIndex):Number(a.dataset.index),len=g?g.data.length:virtual90?filtered.length:0;if(!Number.isFinite(i)||!len)return;
  if(ch){consume190(e);if(!paging190)paging190={ch,at:Date.now(),owner:db,scope:scope190()};return}
