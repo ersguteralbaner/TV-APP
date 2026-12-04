@@ -30,6 +30,7 @@ internal val LocalHomeShelfNavigation = compositionLocalOf<HomeShelfNavigation?>
 internal class HomeShelfNavigation {
     val shelves = mutableSetOf<HomeShelfFocus>()
     var anchorX: Float? = null
+    var focusedShelf: HomeShelfFocus? = null
 }
 
 @Composable
@@ -40,7 +41,12 @@ internal fun rememberHomeShelfFocus(): HomeShelfFocus {
     val shelf = remember(navigation, state, rtl) { HomeShelfFocus(navigation, state, rtl) }
     DisposableEffect(shelf) {
         navigation?.shelves?.add(shelf)
-        onDispose { navigation?.shelves?.remove(shelf) }
+        onDispose {
+            navigation?.let { home ->
+                home.shelves.remove(shelf)
+                if (home.focusedShelf === shelf) home.focusedShelf = null
+            }
+        }
     }
     return shelf
 }
@@ -83,11 +89,10 @@ internal class HomeShelfFocus(
                 Key.DirectionUp -> false
                 else -> return@onPreviewKeyEvent false
             }
-            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedIndex }
-                ?: return@onPreviewKeyEvent false
-            val x = centerX(item.offset, item.size) ?: return@onPreviewKeyEvent false
-            val y = position()?.y ?: return@onPreviewKeyEvent false
+            // Keep the starting column through short or offset shelves until the next horizontal move.
+            val x = home.anchorX ?: focusedCenterX() ?: return@onPreviewKeyEvent false
             home.anchorX = x
+            val y = position()?.y ?: return@onPreviewKeyEvent false
             val next = home.shelves.asSequence()
                 .filter { it !== this }
                 .mapNotNull { shelf -> shelf.position()?.y?.let { shelf to (it - y) } }
@@ -103,7 +108,18 @@ internal class HomeShelfFocus(
                 }
             }
         }
+        .onFocusChanged { focus ->
+            navigation?.let { home ->
+                if (focus.hasFocus) home.focusedShelf = this
+                else if (home.focusedShelf === this) home.focusedShelf = null
+            }
+        }
         .focusGroup()
+
+    private fun focusedCenterX(): Float? {
+        val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusedIndex } ?: return null
+        return centerX(item.offset, item.size)
+    }
 
     @Composable
     fun card(index: Int): Modifier {

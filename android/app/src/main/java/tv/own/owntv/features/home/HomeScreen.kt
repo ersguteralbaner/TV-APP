@@ -506,11 +506,19 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (hasFocusedVod) 490.mpx else 0.dp)
-                    .onPreviewKeyEvent {
-                        shelfNavigation.anchorX = null
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown &&
+                            (shelfNavigation.focusedShelf == null ||
+                                (event.key != Key.DirectionUp && event.key != Key.DirectionDown))
+                        ) {
+                            shelfNavigation.anchorX = null
+                        }
                         false
                     }
-                    .onFocusChanged { if (it.hasFocus) onChildFocused() }
+                    .onFocusChanged {
+                        if (it.hasFocus) onChildFocused()
+                        else shelfNavigation.anchorX = null
+                    }
                     // ▶ out of the rail comes back to the card tracked by Home.
                     .focusGroup(),
                 state = listState,
