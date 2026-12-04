@@ -400,8 +400,10 @@ fun HomeScreen(
             restoreFocus -> firstDataRow
             else -> null
         }
-        val targetIndex = targetRow?.let { renderRows.indexOf(it) } ?: 0
-        runCatching { listState.scrollToItem(targetIndex.coerceAtLeast(0)) }
+        if (targetRow != null) {
+            val targetIndex = renderRows.indexOf(targetRow).coerceAtLeast(0)
+            runCatching { listState.scrollToItem(targetIndex) }
+        }
 
         // Only pull focus INTO the Home content when returning from the player (restoreFocus). On a cold
         // start or a tab switch, leave focus on the rail's Home item so the nav is immediately navigable.
@@ -435,27 +437,24 @@ fun HomeScreen(
     }
 
     val hero = state.heroItems.getOrNull(state.activeHeroIndex)
-    // Scroll only as far as the focused row needs to be fully on screen (focus on Favourite
-    // channels leaves Keep watching and the folded title where they are). The TV default instead pins
-    // the focused item a third of the way down, which slid the whole page up on every ▼. The hero
-    // itself never scrolls.
-    val homeBringIntoViewSpec = remember {
+    val density = LocalDensity.current
+    val shelfEdge = with(density) { 8.mpx.toPx() }
+    // A row enters from the nearest edge, with both its heading and captions inside the viewport.
+    val homeBringIntoViewSpec = remember(shelfEdge) {
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                 if (heroFocused.value) return 0f
-                val trailing = offset + size - containerSize
+                val leading = offset - shelfEdge
+                val trailing = offset + size - (containerSize - shelfEdge)
                 return when {
-                    offset >= 0f && trailing <= 0f -> 0f
-                    offset < 0f || size > containerSize -> offset
+                    leading >= 0f && trailing <= 0f -> 0f
+                    leading < 0f || size > containerSize - 2 * shelfEdge -> leading
                     else -> trailing
                 }
             }
         }
     }
-    // The rows inside read the spec above too, and flush to the row's own edge the last card (scaled up,
-    // with its ring) ran off the screen. Across a row, keep the card inside the row's padding instead:
-    // [contentStart] before it, the 64 every row ends with after it.
-    val density = LocalDensity.current
+    // Preserve the artwork's edge padding during horizontal navigation.
     val rowBringIntoViewSpec = remember(contentStart, density) {
         val before = with(density) { contentStart.toPx() }
         val after = with(density) { 64.mpx.toPx() }
@@ -511,34 +510,11 @@ fun HomeScreen(
                 contentPadding = PaddingValues(top = if (hasFocusedVod || fullBleed || posterItem != null) 0.dp else NoHeroTop, bottom = 48.mpx),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
             ) {
-                itemsIndexed(renderRows, key = { _, row -> row.name }) { index, row ->
+                itemsIndexed(renderRows, key = { _, row -> row.name }) { _, row ->
                     val firstItemFocusRequester = rowFocusRequester(row)
-                    // With no hero above it, the first row is the top of the page: back at it, show the page
-                    // from the top. Bringing the focused card into view alone stopped as soon as the card
-                    // showed, leaving the row's heading (Keep watching) cut off above the screen. A full-bleed
-                    // or poster hero has its own way back up (see [unfoldOnUp]), so this stays out of its way.
-                    val topRow = index == 0 && !fullBleed && posterItem == null
-                    // The row right under a folded hero goes back to the top too, so the folded title
-                    // shows above it again instead of being scrolled away.
-                    val scrollsToTop = topRow || row == firstRowUnderHero
-                    val toTop = Modifier.onFocusChanged { if (it.hasFocus) homeScope.launch { listState.animateScrollToItem(0) } }
-                    val rowModifier = when {
-                        row == firstRowUnderHero -> unfoldOnUp.then(toTop)
-                        topRow -> toTop
-                        else -> Modifier
-                    }
-                    // Focus entering a row also brings the whole row into view, heading included: the
-                    // focused card alone stopped the list as soon as the card showed, so coming back up
-                    // left each row's heading cut off above the screen. Not the Trending row, whose hero
-                    // places itself, nor the rows that scroll the whole page back up instead. A Column, not a
-                    // Box: the Posters layout's Trending item is two children, the folded title line and the
-                    // poster row, and they must stack as they do directly in the list.
-                    val rowArea = remember { BringIntoViewRequester() }
-                    Column(
-                        if (row == HomeRow.TRENDING || scrollsToTop) Modifier else Modifier
-                            .bringIntoViewRequester(rowArea)
-                            .onFocusChanged { if (it.hasFocus) homeScope.launch { rowArea.bringIntoView() } },
-                    ) {
+                    val rowModifier = if (row == firstRowUnderHero) unfoldOnUp else Modifier
+                    // Trending contains two independent poster shelves and its own hero.
+                    Column(if (row == HomeRow.TRENDING) Modifier else homeShelfVisibility()) {
                     CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
                         when (row) {
                             HomeRow.TRENDING -> if (state.trendingItems.isNotEmpty()) {
@@ -1510,6 +1486,26 @@ private fun <T> FavoritePosterRow(
 }
 
 /**
+ * Relocate the whole shelf once when focus enters it. Horizontal card changes keep the vertical
+ * position, and losing focus cancels an earlier relocation during a quick D-pad sweep.
+ */
+@Composable
+private fun homeShelfVisibility(): Modifier {
+    val shelf = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (focused) {
+            withFrameNanos { }
+            shelf.bringIntoView()
+        }
+    }
+    return Modifier
+        .bringIntoViewRequester(shelf)
+        .onFocusChanged { focused = it.hasFocus }
+        .focusGroup()
+}
+
+/**
  * Now Trending drawn as posters — the alternative to the full-bleed hero, for anyone who wants Home to
  * be one consistent set of rows. Read-only, like the hero: core's worker decides what is in it.
  */
@@ -1527,7 +1523,7 @@ private fun TrendingPosterRow(
     bottomGap: Dp = 0.dp,
     onItemFocused: (Int) -> Unit = {},
 ) {
-    Column {
+    Column(homeShelfVisibility()) {
         HomeRowHeader(title, small = null, start = start)
         Spacer(Modifier.height(headerGap))
         LazyRow(
