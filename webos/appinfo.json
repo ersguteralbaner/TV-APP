@@ -1,6 +1,6 @@
 {
   "id": "tv.own.owntv.webos.community",
-  "version": "2.3.39",
+  "version": "2.3.40",
   "vendor": "Community port",
   "type": "web",
   "main": "index.html",
