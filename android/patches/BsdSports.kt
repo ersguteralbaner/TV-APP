@@ -288,7 +288,8 @@ internal object BsdSports {
     suspend fun matchChannels(
         m: Match, hints: List<BsdHint>,
         channels: List<tv.own.owntv.core.database.entity.ChannelEntity>,
-        groups: Map<Long, String>
+        groups: Map<Long, String>,
+        onProgress: (suspend (List<WatchOption>) -> Unit)? = null,
     ): List<WatchOption> {
         val names = HashMap<String, MutableList<Named>>()
         val families = HashMap<String, MutableList<Named>>()
@@ -299,8 +300,21 @@ internal object BsdSports {
             row.family?.let { families.getOrPut(it) { mutableListOf() }.add(row) }
         }
         val out = ArrayList<WatchOption>()
+        var publishedSize = 0
+        var lastPublishNanos = 0L
+        suspend fun publishProgress() {
+            if (onProgress == null || publishedSize == out.size) return
+            val now = System.nanoTime()
+            if (publishedSize > 0 && now - lastPublishNanos < 180_000_000L) return
+            onProgress(out.toList())
+            publishedSize = out.size
+            lastPublishNanos = now
+        }
         for ((i, ch) in channels.withIndex()) {
-            if (i % 128 == 0) coroutineContext.ensureActive()
+            if (i % 128 == 0) {
+                coroutineContext.ensureActive()
+                publishProgress()
+            }
             val raw = ch.matchName
             if (WatchMatcher.isSeparator(raw) || wrongSport(m, raw)) continue
             val cc = taggedCountry(raw) ?: taggedCountry(ch.name) ?: channelCountry(raw, ch.categoryId?.let(groups::get))
@@ -326,6 +340,7 @@ internal object BsdSports {
             val base = ChannelFacets.of(raw)
             val facets = if (cc == null) base else base.copy(country = cc, language = ChannelFacets.of(cc + "| " + base.name).language ?: base.language)
             out.add(WatchOption(ch, if (evidence == 2) WatchTier.BSD else WatchTier.LIKELY, facets = facets, bsdHint = hint.hint))
+            if (out.size == 1) publishProgress()
         }
         return out
     }

@@ -5,5 +5,6 @@
     <string name="content_search_series">Serien suchen…</string>
     <string name="illyrian_settings_group_watching">Wiedergabe</string>
     <string name="illyrian_sports_event_options">Sport-Events einstellen</string>
+    <string name="illyrian_bsd_matching">BSD · %1$d Playlist-Sender · Abgleich läuft…</string>
     <string name="illyrian_bsd_playlist_count">BSD · %1$d Senderhinweise · %2$d Playlist-Sender</string>
 </resources>

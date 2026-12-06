@@ -97,7 +97,7 @@ private fun WatchReader.searchMatchChannels(
     match: Match,
     rememberedFor: (Match) -> RememberedChannel?,
 ): Flow<ChannelSearch> = channelFlow {
-    val result = watchForProgress(listOf(match), onLocal = { _, options ->
+    val result = watchForProgress(listOf(match), onProgress = { _, options ->
         if (options.isNotEmpty()) send(ChannelSearch.Found(options))
     }, rememberedFor = rememberedFor)
     // The provider may be ready while the playlist scan is still running. Publish both together.

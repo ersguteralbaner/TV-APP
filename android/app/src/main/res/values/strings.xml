@@ -5,5 +5,6 @@
     <string name="content_search_series">Search series…</string>
     <string name="illyrian_settings_group_watching">Watching</string>
     <string name="illyrian_sports_event_options">Sports event options</string>
+    <string name="illyrian_bsd_matching">BSD · %1$d playlist channels · matching continues…</string>
     <string name="illyrian_bsd_playlist_count">BSD · %1$d broadcast listings · %2$d playlist channels</string>
 </resources>

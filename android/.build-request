@@ -14,3 +14,5 @@ Android 2.3.23: all-country BSD pagination, partial results, cancellable request
 Android 2.3.40: Match Athletic Club by its complete name in BSD.
 
 Android 2.3.41: Publish BSD status and ranked playlist channels together.
+
+Android 2.3.42: Incrementally show BSD playlist matches in the established country order.
