@@ -1,6 +1,6 @@
 {
   "id": "tv.own.owntv.webos.community",
-  "version": "2.3.3",
+  "version": "2.3.43",
   "vendor": "Community port",
   "type": "web",
   "main": "index.html",
@@ -8,5 +8,9 @@
   "icon": "illyrian-icon80-v210.png",
   "largeIcon": "illyrian-icon130-v210.png",
   "resolution": "1920x1080",
-  "disableBackHistoryAPI": true
+  "disableBackHistoryAPI": true,
+  "splashBackground": "assets/illyrian_splash.png",
+  "splashColor": "#000000",
+  "spinnerOnLaunch": false,
+  "noSplashOnLaunch": false
 }

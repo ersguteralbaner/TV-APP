@@ -1,0 +1,2 @@
+/* Start overlay is already in HTML; animation runs in CSS, not JavaScript. */
+(function(global){'use strict';function root(){return document.getElementById('illyrianBoot218');}document.addEventListener('keydown',function(e){var r=root();if(r&&!r.hidden&&e.key!=='Escape'&&e.keyCode!==461&&e.keyCode!==10009){e.preventDefault();e.stopImmediatePropagation();}},true);global.IllyrianLoader={show:function(){var r=root();if(r)r.hidden=false;},hide:function(){var r=root();if(r)r.hidden=true;},destroy:function(){this.hide();}};})(window);
