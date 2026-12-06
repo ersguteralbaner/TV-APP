@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -29,6 +30,8 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.reminder.ReminderManager
 import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
+import tv.own.owntv.core.sports.BsdHint
+import tv.own.owntv.core.sports.BsdStatus
 import tv.own.owntv.core.sports.Demand
 import tv.own.owntv.core.sports.RebuildState
 import tv.own.owntv.core.sports.FollowedTeam
@@ -46,6 +49,7 @@ import tv.own.owntv.core.sports.SportsCalendar
 import tv.own.owntv.core.sports.SportsCatalog
 import tv.own.owntv.core.sports.SportsTeams
 import tv.own.owntv.core.sports.SportsConfig
+import tv.own.owntv.core.sports.RememberedChannel
 import tv.own.owntv.core.sports.SportsMemory
 import tv.own.owntv.core.sports.SportsRepository
 import tv.own.owntv.core.sports.WatchFilter
@@ -72,7 +76,32 @@ sealed interface ChannelSearch {
     data class Closed(val window: WatchWindow) : ChannelSearch
     data object NotSearched : ChannelSearch
     data object Searching : ChannelSearch
-    data class Found(val options: List<WatchOption>) : ChannelSearch
+    data class Found(
+        val options: List<WatchOption>,
+        val bsdStatus: BsdStatus = BsdStatus.LOADING,
+        val bsdBroadcasts: List<BsdHint> = emptyList(),
+    ) : ChannelSearch
+}
+
+private data class MatchSearchRequest(
+    val config: SportsConfig,
+    val catalogue: Pair<Long, List<Pair<Long, Long?>>>,
+    val asked: Boolean,
+    val window: WatchWindow,
+)
+
+private fun WatchReader.completedSearch(match: Match, options: List<WatchOption>): ChannelSearch.Found =
+    ChannelSearch.Found(options, bsdStatus(match), bsdHints(match))
+
+private fun WatchReader.searchMatchChannels(
+    match: Match,
+    rememberedFor: (Match) -> RememberedChannel?,
+): Flow<ChannelSearch> = channelFlow {
+    val result = watchForProgress(listOf(match), onLocal = { _, options ->
+        if (options.isNotEmpty()) send(ChannelSearch.Found(options))
+    }, rememberedFor = rememberedFor)
+    // The provider may be ready while the playlist scan is still running. Publish both together.
+    send(completedSearch(match, result[match.key].orEmpty()))
 }
 
 /** The Sports header's three tabs. The section always opens on [SCORES]. */
@@ -156,10 +185,10 @@ data class MatchPageState(
     val filter: WatchFilter,
     val playlists: List<Pair<Long, String>>,
     val preferredLanguages: List<String>,
-    val bsdBroadcasts: List<tv.own.owntv.core.sports.BsdHint> = emptyList(),
-    val bsdStatus: tv.own.owntv.core.sports.BsdStatus = tv.own.owntv.core.sports.BsdStatus.NOT_REQUESTED,
 ) {
     val hasPlaylist: Boolean get() = playlists.isNotEmpty()
+    val bsdBroadcasts: List<BsdHint> get() = (search as? ChannelSearch.Found)?.bsdBroadcasts.orEmpty()
+    val bsdStatus: BsdStatus get() = (search as? ChannelSearch.Found)?.bsdStatus ?: BsdStatus.NOT_REQUESTED
 }
 
 /** A team page: [schedule] is null while it loads; the [board] holds the league's table. */
@@ -224,8 +253,12 @@ class SportsViewModel(
     private val board = repository.observe(Demand.Hub)
 
     /** The profile's live playlists (id → name), for the filter panel's Playlist choice. */
-    private val playlists = activeProfileSources(settings, sourceDao)
+    private val profileSources = activeProfileSources(settings, sourceDao)
+    private val playlists = profileSources
         .map { a -> a.sources.filter { it.syncLive }.map { it.id to it.name } }.distinctUntilChanged()
+    private val liveCatalogue = profileSources.map { a ->
+        a.profileId to a.sources.filter { it.syncLive }.map { it.id to it.lastSyncAt }
+    }.distinctUntilChanged()
 
     private val hasPlaylist = playlists.map { it.isNotEmpty() }.distinctUntilChanged()
 
@@ -391,25 +424,18 @@ class SportsViewModel(
                 delay(60_000L)
             }
         }.distinctUntilChanged()
-        val search = combine(config, hasPlaylist, findAsked, window) { c, has, asked, w -> listOf(c, has, asked, w) }.transformLatest { (cv, hv, av, w) ->
-            val c = cv as SportsConfig
-            val has = hv as Boolean
-            val asked = av as Boolean
-            if (!has) return@transformLatest emit(ChannelSearch.NotSearched)
-            if (w == null) return@transformLatest emit(ChannelSearch.Checking)
-            if (w != WatchWindow.Open && m.state != MatchState.PRE && m.state != MatchState.IN) return@transformLatest emit(ChannelSearch.Closed(w as WatchWindow))
-            val found = watchReader.found(m) { SportsMemory.rememberedFor(c, it) }
+        val search = combine(config, liveCatalogue, findAsked, window, ::MatchSearchRequest).transformLatest { request ->
+            if (request.catalogue.second.isEmpty()) return@transformLatest emit(ChannelSearch.NotSearched)
+            val w = request.window
+            if (w != WatchWindow.Open && m.state != MatchState.PRE && m.state != MatchState.IN) return@transformLatest emit(ChannelSearch.Closed(w))
+            val rememberedFor: (Match) -> RememberedChannel? = { SportsMemory.rememberedFor(request.config, it) }
+            val found = watchReader.found(m, rememberedFor)
             when {
-                found != null -> emit(ChannelSearch.Found(found))
-                !asked -> emit(ChannelSearch.NotSearched)
+                found != null -> emit(watchReader.completedSearch(m, found))
+                !request.asked -> emit(ChannelSearch.NotSearched)
                 else -> {
                     emit(ChannelSearch.Searching)
-                    emitAll(kotlinx.coroutines.flow.channelFlow<ChannelSearch> {
-                        val final = watchReader.watchForProgress(listOf(m), onLocal = { _, options ->
-                            if (options.isNotEmpty()) send(ChannelSearch.Found(options))
-                        }) { SportsMemory.rememberedFor(c, it) }
-                        send(ChannelSearch.Found(final[m.key].orEmpty()))
-                    })
+                    emitAll(watchReader.searchMatchChannels(m, rememberedFor))
                 }
             }
         }.onStart { emit(ChannelSearch.Searching) }.flowOn(Dispatchers.Default)
@@ -428,8 +454,6 @@ class SportsViewModel(
                 filter = filter,
                 playlists = lists,
                 preferredLanguages = preferred,
-                bsdBroadcasts = watchReader.bsdHints(m),
-                bsdStatus = watchReader.bsdStatus(m),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
