@@ -370,6 +370,7 @@ class SportsViewModel(
     // --- The match page ------------------------------------------------------------------------------
 
     private val openMatch = MutableStateFlow<Match?>(null)
+    private val channelSearches = MatchChannelSearchCache(viewModelScope)
 
     /** The filter while a match page is open; null = the profile's defaults (Settings → Sports). */
     private val pageFilter = MutableStateFlow<WatchFilter?>(null)
@@ -429,16 +430,26 @@ class SportsViewModel(
             val w = request.window
             if (w != WatchWindow.Open && m.state != MatchState.PRE && m.state != MatchState.IN) return@transformLatest emit(ChannelSearch.Closed(w))
             val rememberedFor: (Match) -> RememberedChannel? = { SportsMemory.rememberedFor(request.config, it) }
-            val found = watchReader.found(m, rememberedFor)
-            when {
-                found != null -> emit(watchReader.completedSearch(m, found))
-                !request.asked -> emit(ChannelSearch.NotSearched)
-                else -> {
-                    emit(ChannelSearch.Searching)
-                    emitAll(watchReader.searchMatchChannels(m, rememberedFor))
-                }
+            if (!request.asked) {
+                val found = watchReader.found(m, rememberedFor)
+                emit(found?.let { watchReader.completedSearch(m, it) } ?: ChannelSearch.NotSearched)
+                return@transformLatest
             }
-        }.onStart { emit(ChannelSearch.Searching) }.flowOn(Dispatchers.Default)
+            val key = MatchChannelSearchKey(m.key, watchReader.playlistFingerprint(), rememberedFor(m))
+            emitAll(channelSearches.getOrStart(key) {
+                flow {
+                    val found = watchReader.found(m, rememberedFor)
+                    val updates = if (found != null) flowOf(watchReader.completedSearch(m, found))
+                        else watchReader.searchMatchChannels(m, rememberedFor)
+                    updates.collect {
+                        if (watchReader.playlistFingerprint() != key.playlist) {
+                            throw kotlinx.coroutines.CancellationException("Playlist changed during the sports search")
+                        }
+                        emit(it)
+                    }
+                }
+            })
+        }.flowOn(Dispatchers.Default)
         combine(boards, config, search, pageFilter, playlists) { b, c, s, f, lists ->
             val appLanguage = Locale.getDefault().language
             val filter = f ?: WatchFilter.from(c, appLanguage, lists.map { it.first }).copy(languages = emptySet(), countries = emptySet())

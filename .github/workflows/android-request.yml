@@ -2,7 +2,7 @@ name: Android TV APK on request
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/android-build-2.3.42']
+    branches: [main, 'codex/android-build-2.3.43']
     paths:
       - '.github/workflows/android-request.yml'
       - 'android/.build-request'
@@ -344,6 +344,9 @@ jobs:
             exit 1
           fi
           printf 'Verified APK signer %s\n' "$actual"
+          badging="$("${apksigner%/*}/aapt2" dump badging "${apks[0]}")"
+          grep -Fxq "application-label:'ILLYRIAN IPTV'" <<< "$badging"
+          grep -Eq "^application: label='ILLYRIAN IPTV' icon='[^']+illyrian_icon\.[a-z]+'" <<< "$badging"
       - uses: actions/upload-artifact@v4
         with:
           name: ILLYRIAN-IPTV-AndroidTV-debug

@@ -58,7 +58,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@drawable/illyrian_icon"
-        android:label="@string/illyrian_app_name"
+        android:label="ILLYRIAN IPTV"
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@drawable/illyrian_icon"
         android:supportsRtl="true"

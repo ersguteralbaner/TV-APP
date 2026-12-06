@@ -50,7 +50,7 @@ edit('WatchReader.kt', [
     ('val todo = matches.filter { it.key !in cache }', 'val todo = matches.filter { (cache[it.key]?.expires ?: 0L) <= System.currentTimeMillis() }'),
     ('ranked(cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))', 'ranked(m, cache[m.key] ?: Raw(emptyList(), emptyList(), emptyList()), rememberedFor(m))'),
     ('cache[match.key]?.let { ranked(it, rememberedFor(match)) }', 'cache[match.key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { ranked(match, it, rememberedFor(match)) }'),
-    ('private suspend fun ranked(raw: Raw, remembered: RememberedChannel?)', 'fun bsdHints(match: Match): List<BsdHint> = BsdSports.cached(match)\n    fun bsdStatus(match: Match): BsdStatus = BsdSports.status(match)\n\n    private suspend fun ranked(match: Match, raw: Raw, remembered: RememberedChannel?)'),
+    ('private suspend fun ranked(raw: Raw, remembered: RememberedChannel?)', 'suspend fun playlistFingerprint(): String = if (data is RoomWatchData) data.playlistFingerprint() else data.fingerprint()\n\n    fun bsdHints(match: Match): List<BsdHint> = BsdSports.cached(match)\n    fun bsdStatus(match: Match): BsdStatus = BsdSports.status(match)\n\n    private suspend fun ranked(match: Match, raw: Raw, remembered: RememberedChannel?)'),
     ('return WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered)', '''val original = WatchMatcher.rank(raw.guide, raw.event, raw.likely, rememberedCandidates, remembered).filterNot { BsdSports.wrongSport(match, it.channel.name) }
         val groups = if (data is RoomWatchData) data.bsdGroups() else emptyMap()
         return (original + raw.bsd).groupBy { it.channel.id }.values.map { group ->
@@ -70,6 +70,14 @@ edit('WatchReader.kt', [
             } else emptyList()
             val expiry = if (data !is RoomWatchData) Long.MAX_VALUE else System.currentTimeMillis() + if (BsdSports.status(m) == BsdStatus.READY || BsdSports.status(m) == BsdStatus.NOT_SUPPORTED) 3_600_000L else 30_000L
             cache[m.key] = Raw(guide, event, likely, broadcastOptions, expiry)'''),
+    ('''    override suspend fun fingerprint(): String = withContext(Dispatchers.IO) {
+        val sources''', '''    override suspend fun fingerprint(): String = withContext(Dispatchers.IO) {
+        playlistFingerprint() + "|" + epgDao.newestProgrammeId()
+    }
+
+    internal suspend fun playlistFingerprint(): String = withContext(Dispatchers.IO) {
+        val sources'''),
+    ('            epgDao.newestProgrammeId(),', '            profileDao.getById(sources.profileId)?.isKids,'),
     ('private suspend fun search(fts: String): List<ChannelEntity>', '''internal suspend fun bsdGroups(): Map<Long, String> = withContext(Dispatchers.IO) {
         val s = scope()
         if (s.sourceIds.isEmpty()) emptyMap() else categoryDao.observe(s.sourceIds, MediaType.LIVE).first().associate { it.id to it.name }
