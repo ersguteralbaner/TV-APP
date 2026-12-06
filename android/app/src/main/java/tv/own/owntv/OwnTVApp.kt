@@ -133,8 +133,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
         Perf.stamp("koin-started")
-        // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
-        // is next in the background, never while it is on screen.
+        // Restore the branded launcher component after an upgrade, once the app is in the background.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
         // Auto start on wake-up: a force stop ends the wake listener, so the next app start brings it back.
         tv.own.owntv.features.autostart.AutoStart.onAppStarted(this)

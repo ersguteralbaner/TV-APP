@@ -2,7 +2,6 @@ package tv.own.owntv
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock
 import android.util.Log
 import androidx.room.useWriterConnection
 import android.view.WindowManager
@@ -11,14 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
-import androidx.compose.animation.core.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,23 +53,6 @@ open class MainActivity : ComponentActivity() {
 
         /** Bounded wait for the startup database probe (see [probeDatabase]). */
         private const val DB_PROBE_TIMEOUT_MS = 5_000L
-
-        /**
-         * Hard ceiling on the splash. A stuck DataStore/profile read must never leave the user
-         * staring at a static logo — past this the splash dismisses whatever the state is.
-         *
-         * Kept short deliberately: the old build drew its (blank) first frame at ~1.1s, so anything
-         * beyond ~2s of splash is a perceived-responsiveness regression even though the app is doing
-         * strictly less work than before.
-         */
-        private const val SPLASH_TIMEOUT_MS = 2_000L
-
-        /**
-         * How much longer, once the profile is known, the splash waits for the start-up screen. Home settles
-         * at once, so only a start on the last channel ever waits; on a 55k-channel playlist on the TCL that
-         * took 2.2–3.3 s from launch, and a shorter wait showed Home for a moment before Live TV or the Guide.
-         */
-        private const val STARTUP_SETTLE_TIMEOUT_MS = 3_000L
     }
 
     /**
@@ -206,22 +180,13 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Must be installed BEFORE super.onCreate() per the library's contract. It also applies
         // postSplashScreenTheme (Theme.OwnTV), so the activity ends up in the same theme as before.
-        val splash = installSplashScreen()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         tv.own.owntv.features.pip.PictureInPictureWindow.attach(this, get())
         // The window only pauses the activity, so onStop's relock never runs while it is open: going into
         // it is leaving the app, and a channel from a category the PIN opened stops there too.
         addOnPictureInPictureModeChangedListener { if (it.isInPictureInPictureMode) shellViewModel.relockCategories() }
         visibility.addListener(onVisibility)
-        val splashDeadline = SystemClock.uptimeMillis() + SPLASH_TIMEOUT_MS
-        var readyAt = 0L
-        splash.setKeepOnScreenCondition {
-            val now = SystemClock.uptimeMillis()
-            if (!contentReady) return@setKeepOnScreenCondition now < splashDeadline
-            if (readyAt == 0L) readyAt = now
-            // Then until the shell is on the start-up screen, so Home does not flash first.
-            false // hand off to the animated in-app startup overlay
-        }
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
         Log.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
         val dbError = probeDatabase()
@@ -282,16 +247,6 @@ open class MainActivity : ComponentActivity() {
             val uiZoomPercent by viewModel.uiZoomPercent.collectAsStateWithLifecycle()
             val fontCustomization by viewModel.fontCustomization.collectAsStateWithLifecycle()
             val animationLevel by viewModel.animationLevel.collectAsStateWithLifecycle()
-            // Animations Off also stills the launch screen. Android shows it before the app runs, so the
-            // choice can only be handed over for the next launch, and only from Android 13 on.
-            LaunchedEffect(animationLevel) {
-                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                    val still = animationLevel == tv.own.owntv.core.theme.AnimationLevel.OFF
-                    splashScreen.setSplashScreenTheme(
-                        if (still) stillLaunchTheme(tv.own.owntv.core.brand.AppIconSwitcher.applied(this@MainActivity)) else 0,
-                    )
-                }
-            }
             val bgImagePath by viewModel.bgImagePath.collectAsStateWithLifecycle()
             val glassConfig by viewModel.glassConfig.collectAsStateWithLifecycle()
             val background by viewModel.backgroundConfig.collectAsStateWithLifecycle()
@@ -517,7 +472,11 @@ open class MainActivity : ComponentActivity() {
                             else -> Unit
                         }
                         } // end foreground Box (above the background layer)
-                        if (launchOverlay) IllyrianLaunchOverlay()
+                        if (launchOverlay) {
+                            IllyrianLaunchOverlay(
+                                animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,
+                            )
+                        }
                     }
                     } // end LocalizedContent
                 }
@@ -530,13 +489,4 @@ open class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun BackgroundLayer(background: tv.own.owntv.core.theme.BackgroundConfig, blurred: BlurredBackdrop?) {
     tv.own.owntv.ui.components.BackgroundPicture(background, blurred, Modifier.fillMaxSize())
-}
-
-@androidx.compose.runtime.Composable
-private fun IllyrianLaunchOverlay() {
-    val transition = rememberInfiniteTransition()
-    val pulse by transition.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-    Box(Modifier.fillMaxSize().background(Color(0xFF09090D)), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.illyrian_icon), contentDescription = null, modifier = Modifier.size(240.dp).graphicsLayer { scaleX = pulse; scaleY = pulse })
-    }
 }

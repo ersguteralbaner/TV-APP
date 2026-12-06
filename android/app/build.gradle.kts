@@ -47,15 +47,9 @@ android {
         applicationId = "tv.illyrian.iptv"
         minSdk = 26
         targetSdk = 36
-        // CI injects these from the git tag (see .github/workflows/android.yml) so releases never
-        // need a manual edit here. The fallbacks are only used for local/debug builds — pinned HIGH
-        // (99999, mirroring versionName 99.99.99) so a local/debug APK is always "newer" than any
-        // published release and installs straight over it (no INSTALL_FAILED_VERSION_DOWNGRADE).
-        versionCode = (System.getenv("VERSION_CODE") ?: "20324").toInt()
-        // CI injects VERSION_NAME from the git tag for releases. The fallback is only ever used by
-        // LOCAL builds (i.e. debug), so we pin it to 99.99.99 — that way a dev build is always "newer"
-        // than any published release and the in-app updater never offers an "update" while developing.
-        versionName = System.getenv("VERSION_NAME") ?: "2.3.24"
+        // Keep the default version identical for local and GitHub builds from this revision.
+        versionCode = (System.getenv("VERSION_CODE") ?: "20343").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "2.3.43"
 
         // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
         // release-signed (so they can update an installed production build without changing its data).
@@ -117,35 +111,20 @@ android {
         }
     }
 
-    // Release signing: env vars first (that is how CI injects the GitHub secrets), then Gradle
-    // properties as a local fallback. Put the local ones in the USER-WIDE file — never in the repo:
-    //
-    //   C:\Users\<you>\.gradle\gradle.properties
-    //     owntv.keystoreFile=E:\\MEGA\\CODE\\Github_Keystore\\owntv.keystore
-    //     owntv.keystorePassword=...
-    //     owntv.keyAlias=...
-    //     owntv.keyPassword=...
-    //
-    // With those set, `./gradlew :app:assembleStandardRelease` produces a release-signed APK in any
-    // terminal with no env-var dance, so a local dev build installs straight over a published
-    // release (`adb install -r`) and upgrade/migration testing works with real data.
-    // When neither source is configured — fork CI, or a fresh clone — nothing here applies and
-    // builds still succeed, just unsigned.
-    // Third source: the standalone out-of-repo properties file, loaded above defaultConfig.
-    fun signingValue(env: String, property: String): String? =
-        System.getenv(env)
-            ?: providers.gradleProperty(property).orNull
-            ?: localSigningProps.getProperty(property)
-
-    val releaseKeystore = signingValue("KEYSTORE_FILE", "owntv.keystoreFile")
+    val signingFile = File(
+        System.getenv("ILLYRIAN_SIGNING_CONFIG")
+            ?: File(System.getProperty("user.home"), ".illyrian-iptv/signing.properties").path,
+    )
+    val signingProperties = Properties().apply {
+        if (signingFile.isFile) signingFile.inputStream().use { load(it) }
+    }
     signingConfigs {
-        if (releaseKeystore != null) {
-            create("release") {
-                storeFile = file(releaseKeystore)
-                storePassword = signingValue("KEYSTORE_PASSWORD", "owntv.keystorePassword")
-                keyAlias = signingValue("KEY_ALIAS", "owntv.keyAlias")
-                keyPassword = signingValue("KEY_PASSWORD", "owntv.keyPassword")
-            }
+        create("illyrian") {
+            storeFile = File(signingFile.parentFile, "illyrian.p12")
+            storeType = "PKCS12"
+            storePassword = signingProperties.getProperty("password")
+            keyAlias = "illyrian"
+            keyPassword = storePassword
         }
     }
 
@@ -157,6 +136,7 @@ android {
 
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("illyrian")
             // Pseudolocales (en-XA / ar-XB) are generated for the debug BuildType, NOT androidResources.
             // They are the pseudolocale QA instrument; localeFilters below would otherwise strip them,
             // so the debug-only qualifiers are added back via the per-variant API in the androidComponents
@@ -173,9 +153,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (releaseKeystore != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("illyrian")
         }
     }
 

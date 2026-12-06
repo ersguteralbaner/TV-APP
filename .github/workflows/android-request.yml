@@ -2,7 +2,7 @@ name: Android TV APK on request
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'codex/android-build-2.3.43']
     paths:
       - '.github/workflows/android-request.yml'
       - 'android/.build-request'
@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: illyrian-android-on-request
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   android-tv:
     if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Request Android APK build ') }}
@@ -20,6 +20,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Require the shared Android signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          FINGERPRINT: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${KEYSTORE:-}" || -z "${PASSWORD:-}" || ! "${FINGERPRINT:-}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Run scripts/ILLYRIAN-Android-Signing.ps1 once before publishing."
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -113,6 +124,64 @@ jobs:
                   assert old in s, relative + ': ' + old
                   s = s.replace(old, new)
               p.write_text(s)
+          # Resolve wrapped playlist tags such as |EN| before searching TMDB.
+          old_prefix = r'^\s*[A-Z0-9+]{1,8}\s*[|:]\s*'
+          new_prefix = r'^\s*(?:\|\s*[A-Z0-9+]{1,8}\s*\||[A-Z0-9+]{1,8}\s*[|:])\s*'
+          replace_checked('metadata/TitleNormalizer.kt', [(old_prefix, new_prefix)])
+          inventory = manifest.read_text()
+          def prefix_literal(pattern):
+              return 'TitleNormalizer.kt\t' + pattern.replace(chr(92), chr(92) * 2) + '\n'
+          assert inventory.count(prefix_literal(old_prefix)) == 1
+          manifest.write_text(inventory.replace(prefix_literal(old_prefix), prefix_literal(new_prefix)))
+          # Prefer the title before a bracketed release year in provider-labelled searches.
+          p = base / 'metadata/TitleNormalizer.kt'
+          s = p.read_text()
+          anchor = '    fun normalize(raw: String): Normalized {'
+          search_normalizer = r'''
+              private val datedLabel = Regex("""^(.+?)\s*(?:\(((?:19|20)\d{2})\)|\[((?:19|20)\d{2})\])\s+(.+)$""")
+              private val titleContinuation = Regex("""^(?:part|teil|chapter|kapitel|volume|vol\.?|and|und)\b""", RegexOption.IGNORE_CASE)
+
+              fun normalizeForSearch(raw: String): Normalized {
+                  val match = datedLabel.matchEntire(raw.trim()) ?: return normalize(raw)
+                  if (titleContinuation.containsMatchIn(match.groupValues[4])) return normalize(raw)
+                  val title = normalize(match.groupValues[1]).query
+                  if (title.isBlank()) return normalize(raw)
+                  val year = match.groupValues[2].ifEmpty { match.groupValues[3] }.toInt()
+                  return Normalized(title, year)
+              }
+
+          '''
+          # Keep the Kotlin indentation when the workflow heredoc is extracted on Windows.
+          import textwrap
+          block = textwrap.indent(textwrap.dedent(search_normalizer), '    ')
+          assert s.count(anchor) == 1
+          p.write_text(s.replace(anchor, block + anchor))
+          inventory = manifest.read_text()
+          for pattern in re.findall(r'Regex\("""([^"]+)"""', block):
+              inventory += '1\tregex\tcore/src/main/java/tv/own/owntv/core/metadata/' + prefix_literal(pattern)
+          manifest.write_text(inventory)
+
+
+          replace_checked('metadata/MetadataRepository.kt', [
+              ('* 2 = a trailing " - CAM" (and kin) stripped from the search title.',
+               '* 2 = trailing release tags stripped; 3 = wrapped playlist prefixes stripped.'),
+              ('MATCH_HEURISTICS_VERSION = 2', 'MATCH_HEURISTICS_VERSION = 4'),
+              ('val norm = TitleNormalizer.normalize(rawName)\n        return ResolvedQuery(norm.query, providerYear ?: norm.year, isOverride = false)',
+               'val norm = TitleNormalizer.normalizeForSearch(rawName)\n        val original = TitleNormalizer.normalize(rawName).query\n        return ResolvedQuery(norm.query, providerYear ?: norm.year, isOverride = false,\n            fallbackQuery = original.takeIf { it.isNotBlank() && it != norm.query })'),
+              ('val isOverride: Boolean)', 'val isOverride: Boolean, val fallbackQuery: String? = null)'),
+          ])
+          p = base / 'metadata/MetadataRepository.kt'
+          s = p.read_text()
+          anchor = 'else pickBest(q.query, q.year, hits)\n        if (best == null) {'
+          assert s.count(anchor) == 2
+          for method in ('searchMovie', 'searchTv'):
+              fallback = ('else pickBest(q.query, q.year, hits) ?: q.fallbackQuery?.let { query ->\n'
+                          f'            val extra = runCatching {{ provider.{method}(query, q.year, includeAdult) }}.getOrNull() ?: return null\n'
+                          '            pickBest(query, q.year, extra)\n'
+                          '        }\n        if (best == null) {')
+              s = s.replace(anchor, fallback, 1)
+          p.write_text(s)
+
           replace_checked('trending/TrendingMatcher.kt', [
               ('MAX_PER_MEDIA_TYPE = 10', 'MAX_PER_MEDIA_TYPE = 20'),
               ('MAX_TOTAL = 10', 'MAX_TOTAL = 40'),
@@ -221,6 +290,7 @@ jobs:
             sed -i 's/version = release(37)/version = release(36)/g' android-core/core/build.gradle.kts android-core/player-core/build.gradle.kts
           fi
           python3 android/patches/apply_sports.py
+          python3 android/patches/remove_media_capture.py
           python3 -c 'import PIL' || python3 -m pip install Pillow==11.3.0
           python3 android/patches/apply_branding.py
           echo "owntv.corePath=$PWD/android-core" >> android/gradle.properties
@@ -246,16 +316,37 @@ jobs:
                   raise SystemExit('TMDB weekly feed network failure: ' + media) from None
           PY
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compile Android TV debug APK
-        # Rebuild 2.3.8 with language-ranked variants and all-language fallback.
+      - name: Build, sign and verify the Android TV APK
         working-directory: android
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          FINGERPRINT: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
-          echo "Runner resources:"
-          free -h
-          nproc
-          df -h .
-          # One bounded JVM for Kotlin and Gradle; avoid a separate 8 GB compiler daemon.
+          set -euo pipefail
+          umask 077
+          signing_dir="$(mktemp -d)"
+          trap 'rm -rf "$signing_dir"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$signing_dir/illyrian.p12"
+          printf 'password=%s\n' "$PASSWORD" > "$signing_dir/signing.properties"
+          export ILLYRIAN_SIGNING_CONFIG="$signing_dir/signing.properties"
+          unset KEYSTORE PASSWORD
           bash ./gradlew :app:assembleStandardDebug --stacktrace --console=plain --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          mapfile -t apks < <(find app/build/outputs/apk/standard/debug -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          result="$("$apksigner" verify --print-certs "${apks[0]}")"
+          actual="$(awk '/^(Signer #|Signer \(minSdkVersion=|V[1-4]([.][0-9]+)? Signer[: ]).* certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$result" | sort -u)"
+          if [[ "$actual" != "$FINGERPRINT" ]]; then
+            echo "::error::APK certificate differs from the registered ILLYRIAN certificate."
+            exit 1
+          fi
+          printf 'Verified APK signer %s\n' "$actual"
+          badging="$("${apksigner%/*}/aapt2" dump badging "${apks[0]}")"
+          grep -Fxq "application-label:'ILLYRIAN IPTV'" <<< "$badging"
+          grep -Eq "^application: label='ILLYRIAN IPTV' icon='[^']+illyrian_icon\.[a-z]+'" <<< "$badging"
       - uses: actions/upload-artifact@v4
         with:
           name: ILLYRIAN-IPTV-AndroidTV-debug

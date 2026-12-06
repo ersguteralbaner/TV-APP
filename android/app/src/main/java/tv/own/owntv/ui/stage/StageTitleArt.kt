@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -79,6 +80,9 @@ fun StageTitleArt(
         modifier = modifier,
     )
 }
+
+internal fun prepareStageTitleArt(image: ImageBitmap, ink: Int): ImageBitmap =
+    LightArt.inkOnClear(image.asAndroidBitmap(), ink) ?: image
 
 private object LightArt {
     /** Per logo URL, so a logo is only redrawn once per run (a few logos; each a few hundred KB at most). */

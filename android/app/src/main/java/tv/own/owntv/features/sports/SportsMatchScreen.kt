@@ -50,6 +50,7 @@ import androidx.tv.material3.Text
 import tv.own.owntv.R
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.live.ProviderTags
+import tv.own.owntv.core.sports.BsdStatus
 import tv.own.owntv.core.sports.WatchFilter
 import tv.own.owntv.core.sports.WatchOption
 import tv.own.owntv.core.sports.WatchTier
@@ -123,6 +124,7 @@ fun SportsMatchScreen(
     var revealed by remember(m.key) { mutableStateOf(false) }
     var focused by remember(m.key) { mutableStateOf<WatchOption?>(null) }
     var initialFocusDone by remember(m.key) { mutableStateOf(false) }
+    var channelRowsFocused by remember(m.key) { mutableStateOf(false) }
     var returnToRow by remember(m.key) { mutableStateOf(false) }
     val previewFocus = remember { FocusRequester() }
     val channelList = rememberLazyListState()
@@ -141,10 +143,12 @@ fun SportsMatchScreen(
     }
     // Focus follows the search: the tabs while there is no list (Find channels' button goes away while it
     // runs, and must not take focus with it), the first channel once there is one.
-    LaunchedEffect(m.key, state.list.shown.isNotEmpty(), state.bsdStatus, active) {
+    val pending = state.bsdStatus == BsdStatus.NOT_REQUESTED || state.bsdStatus == BsdStatus.LOADING
+    LaunchedEffect(m.key, state.list.shown.firstOrNull()?.channel?.id, state.bsdStatus, active) {
         if (!active) return@LaunchedEffect
-        val pending = state.bsdStatus == tv.own.owntv.core.sports.BsdStatus.NOT_REQUESTED || state.bsdStatus == tv.own.owntv.core.sports.BsdStatus.LOADING
-        if (state.list.shown.isNotEmpty() && !initialFocusDone && !pending) {
+        if (pending && state.list.shown.isNotEmpty() && !initialFocusDone && !channelRowsFocused) {
+            channelList.scrollToItem(0)
+        } else if (state.list.shown.isNotEmpty() && !initialFocusDone && !channelRowsFocused && !pending) {
             focused = state.list.shown.first()
             val index = state.list.shown.indexOfFirst { it.channel.id == focused?.channel?.id }
             if (index >= 0) channelList.scrollToItem(index)
@@ -158,6 +162,16 @@ fun SportsMatchScreen(
 
     val sep = stringResource(R.string.content_epg_bits_separator)
     val shown = state.list.shown
+    val bsdMatches = (state.search as? ChannelSearch.Found)?.options.orEmpty().count { it.bsdHint != null }
+    val bsdMessage = when (state.bsdStatus) {
+        BsdStatus.READY -> stringResource(R.string.illyrian_bsd_playlist_count, state.bsdBroadcasts.size, bsdMatches)
+        BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
+        BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
+        BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
+        BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
+        else -> if (bsdMatches > 0) stringResource(R.string.illyrian_bsd_matching, bsdMatches)
+            else stringResource(R.string.illyrian_bsd_loading)
+    }
     val zap = shown.map { it.channel }
     val play: (WatchOption) -> Unit = { o -> vm.playedFrom(m, shown, o.channel); onPlayChannel(o.channel, zap) }
     // Back from the player: focus the channel that was playing, not the first.
@@ -258,20 +272,15 @@ fun SportsMatchScreen(
                 }
                 if (state.list.total == 0) {
                     Text(
-                        when (state.bsdStatus) {
-                            tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
-                            tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
-                            tv.own.owntv.core.sports.BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
-                        tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
-                            tv.own.owntv.core.sports.BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
-                            else -> stringResource(R.string.illyrian_bsd_loading)
-                        },
+                        bsdMessage,
                         style = stageText(16, 500), color = StageColors.Muted,
                         modifier = Modifier.padding(top = 5.mpx, bottom = 5.mpx)
                     )
 
                     Text(stringResource(R.string.sports_watch_live), style = stageText(24, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.sports_not_on_channels), style = stageText(19, 400), color = StageColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.mpx))
+                    if (!pending) {
+                        Text(stringResource(R.string.sports_not_on_channels), style = stageText(19, 400), color = StageColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.mpx))
+                    }
                     return@Column
                 }
                 val video = focused ?: shown.firstOrNull()
@@ -309,19 +318,14 @@ fun SportsMatchScreen(
                 }
                 FilterChips(state.filter, onOpenFilters)
                 Text(
-                    when (state.bsdStatus) {
-                        tv.own.owntv.core.sports.BsdStatus.READY -> stringResource(R.string.illyrian_bsd_count, state.bsdBroadcasts.size)
-                        tv.own.owntv.core.sports.BsdStatus.NO_EVENT -> stringResource(R.string.illyrian_bsd_no_event)
-                        tv.own.owntv.core.sports.BsdStatus.PARTIAL -> stringResource(R.string.illyrian_bsd_partial, state.bsdBroadcasts.size)
-                        tv.own.owntv.core.sports.BsdStatus.ERROR -> stringResource(R.string.illyrian_bsd_error)
-                        tv.own.owntv.core.sports.BsdStatus.NOT_SUPPORTED -> stringResource(R.string.illyrian_bsd_unsupported)
-                        else -> stringResource(R.string.illyrian_bsd_loading)
-                    },
+                    bsdMessage,
                     style = stageText(16, 500), color = StageColors.Muted,
                     modifier = Modifier.padding(top = 5.mpx, bottom = 5.mpx)
                 )
                 // Ends above the key hints at the bottom of the screen, which would otherwise cover the last rows.
-                LazyColumn(Modifier.weight(1f).padding(top = 6.mpx, bottom = 84.mpx).focusRestorer().focusGroup(), state = channelList) {
+                LazyColumn(Modifier.weight(1f).padding(top = 6.mpx, bottom = 84.mpx)
+                    .onFocusChanged { channelRowsFocused = it.hasFocus }
+                    .focusRestorer().focusGroup(), state = channelList) {
                     items(shown, key = { it.channel.id }) { o ->
                         if (o.channel.id == shown.firstOrNull { it.tier == WatchTier.LIKELY && it.bsdHint == null }?.channel?.id) {
                             Text(stringResource(R.string.illyrian_sports_generic), style = stageText(18, 600), color = StageColors.Muted, modifier = Modifier.padding(12.mpx))

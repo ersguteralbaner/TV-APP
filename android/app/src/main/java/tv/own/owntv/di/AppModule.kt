@@ -14,8 +14,6 @@ import tv.own.owntv.features.categorylock.CategoryLockViewModel
 import tv.own.owntv.features.customize.CustomizeItemsViewModel
 import tv.own.owntv.features.customize.CustomizeViewModel
 import tv.own.owntv.features.settings.lock.SettingsPinViewModel
-import tv.own.owntv.features.downloads.DownloadsViewModel
-import tv.own.owntv.features.recordings.RecordingsViewModel
 import tv.own.owntv.features.epg.EpgViewModel
 import tv.own.owntv.core.content.SearchReader
 import tv.own.owntv.core.home.HomeFeedReader
@@ -167,8 +165,6 @@ val appModule = module {
     viewModelOf(::OpenSubtitlesViewModel)
     viewModelOf(::DeleteSubtitlesViewModel)
     viewModelOf(::SubtitleSearchViewModel)
-    viewModelOf(::DownloadsViewModel)
-    viewModelOf(::RecordingsViewModel)
     // 23 constructor parameters — past the highest arity viewModelOf generates (see LiveViewModel).
     viewModel {
         EpgViewModel(

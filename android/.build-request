@@ -11,4 +11,12 @@ Android 2.3.20: BSD event lookup parity, channel aliases, diagnostics.
 
 Android 2.3.23: all-country BSD pagination, partial results, cancellable requests, country-first EPG ranking, grouped searches.
 
-Request Android TV 2.3.24 StandardDebug from main.
+Android 2.3.40: Match Athletic Club by its complete name in BSD.
+
+Android 2.3.41: Publish BSD status and ranked playlist channels together.
+
+Android 2.3.42: Incrementally show BSD playlist matches in the established country order.
+
+Android 2.3.43: Reuse active and completed match scans and verify the installer branding.
+
+Rebuild Android 2.3.43 with cache diagnostics classified in the existing literal inventory.

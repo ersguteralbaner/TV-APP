@@ -219,15 +219,6 @@ fun SeriesScreen(
             modifier = modifier,
         )
     }
-    vm.bulkDownloadAsk.collectAsStateWithLifecycle().value?.let { ask ->
-        tv.own.owntv.features.settings.ConfirmDialog(
-            title = pluralStringResource(R.plurals.content_download_episodes_confirm, ask.episodes, ask.episodes),
-            message = stringResource(R.string.content_download_episodes_confirm_message),
-            onConfirm = { vm.answerBulkDownload(true) },
-            onDismiss = { vm.answerBulkDownload(false) },
-            confirmLabel = R.string.content_download,
-        )
-    }
 }
 
 @Composable
@@ -243,7 +234,6 @@ private fun SeriesGrid(
     onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
     modifier: Modifier,
 ) {
-    val alreadyDownloadedMessage = stringResource(R.string.content_already_downloaded)
     val refetchingTmdbMessage = stringResource(R.string.content_refetching_tmdb)
     val researchingTmdbMessage = stringResource(R.string.content_researching_tmdb)
     val railItems by vm.railItems.collectAsStateWithLifecycle()
@@ -939,9 +929,6 @@ private fun SeriesGrid(
             add(MenuAction("favourite", stringResource(if (favoriteIds.contains(s.id)) R.string.content_remove_favourite else R.string.content_add_favourite), OwnTVIcon.FAVORITE, group = VodGroupLibrary) {
                 vm.toggleFavorite(s); contextSeries = null
             })
-            add(MenuAction("download", stringResource(R.string.content_download_all_episodes), OwnTVIcon.DOWNLOADS, group = VodGroupLibrary) {
-                vm.askBulkDownload(s, null); contextSeries = null
-            })
             add(MenuAction("remove_history", stringResource(R.string.content_remove_history), OwnTVIcon.HISTORY, group = VodGroupLibrary) {
                 vm.removeFromHistory(s.id); contextSeries = null
             })
@@ -1239,15 +1226,12 @@ private fun EpisodeView(
     onRestored: () -> Unit,
     modifier: Modifier,
 ) {
-    val alreadyDownloadedMessage = stringResource(R.string.content_already_downloaded)
     val refetchingTmdbMessage = stringResource(R.string.content_refetching_tmdb)
     val researchingTmdbMessage = stringResource(R.string.content_researching_tmdb)
     val episodes by vm.episodes.collectAsStateWithLifecycle()
-    val downloadsAllowed by vm.downloadsAllowed.collectAsStateWithLifecycle()
     val loading by vm.episodesLoading.collectAsStateWithLifecycle()
     val episodesFailure by vm.episodesFailure.collectAsStateWithLifecycle()
     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
-    val downloads by vm.episodeDownloads.collectAsStateWithLifecycle()
     val selectedSeason by vm.selectedSeason.collectAsStateWithLifecycle()
     val lastPlayedId by vm.lastPlayedEpisodeId.collectAsStateWithLifecycle()
     val selectedEpisode by vm.selectedEpisode.collectAsStateWithLifecycle()
@@ -1495,13 +1479,6 @@ private fun EpisodeView(
                     onClick = { vm.toggleFavorite(series) },
                     icon = OwnTVIcon.FAVORITE, iconFilled = favourite, height = 60.mpx, textSize = 20,
                 )
-                if (downloadsAllowed && (visibleEpisodes.isNotEmpty() || seasonEpisodes.isNotEmpty())) {
-                    StageButton(
-                        text = stringResource(R.string.content_download_season),
-                        onClick = { vm.askBulkDownload(series, activeSeason) },
-                        icon = OwnTVIcon.DOWNLOADS, height = 60.mpx, textSize = 20,
-                    )
-                }
                 StageButton(
                     text = null, onClick = { seriesMenuOpen = true }, icon = OwnTVIcon.MORE, round = true,
                     height = 60.mpx, textSize = 20, modifier = Modifier.focusRequester(moreFocus),
@@ -1721,10 +1698,6 @@ private fun EpisodeView(
             add(MenuAction("play_external", stringResource(R.string.content_play_external_short), OwnTVIcon.EXTERNAL, group = VodGroupWatch) {
                 contextEpisode = null; vm.playEpisodeExternal(ep)
             })
-            add(MenuAction("download", stringResource(R.string.content_download), OwnTVIcon.DOWNLOADS, group = VodGroupLibrary) {
-                contextEpisode = null
-                if (downloads[ep.id] != null) toast.show(alreadyDownloadedMessage) else vm.downloadEpisode(ep)
-            })
             // Manual override of the ≥95% auto-detected watched state.
             add(MenuAction("mark_watched", stringResource(if (watched) R.string.content_mark_unwatched else R.string.content_mark_watched), OwnTVIcon.CHECK, group = VodGroupLibrary) {
                 contextEpisode = null
@@ -1758,7 +1731,7 @@ private fun EpisodeView(
                 "delete_subtitles".takeIf { contextEpisodeSubs.isEmpty() },
             ),
             onDismiss = { contextEpisode = null },
-            top = 250.mpx, artWidth = 112.mpx, artHeight = 63.mpx, firstFocusKey = "download",
+            top = 250.mpx, artWidth = 112.mpx, artHeight = 63.mpx, firstFocusKey = "play_start",
         )
     }
 
@@ -1799,9 +1772,6 @@ private fun EpisodeView(
             })
             add(MenuAction("favourite", stringResource(if (favoriteIds.contains(series.id)) R.string.content_remove_favourite else R.string.content_add_favourite), OwnTVIcon.FAVORITE, group = VodGroupLibrary) {
                 vm.toggleFavorite(series); close()
-            })
-            add(MenuAction("download", stringResource(R.string.content_download_all_episodes), OwnTVIcon.DOWNLOADS, group = VodGroupLibrary) {
-                vm.askBulkDownload(series, null); close()
             })
             add(MenuAction("remove_history", stringResource(R.string.content_remove_history), OwnTVIcon.HISTORY, group = VodGroupLibrary) {
                 vm.removeFromHistory(series.id); close()
