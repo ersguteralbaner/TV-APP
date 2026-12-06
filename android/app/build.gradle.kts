@@ -48,8 +48,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Keep the default version identical for local and GitHub builds from this revision.
-        versionCode = (System.getenv("VERSION_CODE") ?: "20339").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "2.3.39"
+        versionCode = (System.getenv("VERSION_CODE") ?: "20340").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "2.3.40"
 
         // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
         // release-signed (so they can update an installed production build without changing its data).

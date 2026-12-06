@@ -123,7 +123,22 @@ internal object BsdSports {
         val cc = str(r, "country_code").ifBlank { countryObj?.let { str(it, "code", "country_code", "iso2", "name") }.orEmpty() }.ifBlank { str(r, "country") }.ifBlank { nested?.let { str(it, "country_code", "country") }.orEmpty() }.ifBlank { fallback }
         name.takeIf { it.isNotBlank() }?.let { BsdHint(it, country(cc)) }
     }
+    private val teamNameMarks = Regex("""\p{M}+""")
+    private val teamNameSeparators = Regex("""[^\p{L}\p{N}]+""")
+
+    private fun fullTeamName(name: String): String {
+        val normalized = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFKD)
+            .replace(teamNameMarks, "").replace(teamNameSeparators, " ").trim()
+        return when (normalized) {
+            "athletic bilbao", "athletic club bilbao", "athletic de bilbao", "ath club" -> "athletic club"
+            else -> normalized
+        }
+    }
+
     private fun teamMatches(team: tv.own.owntv.core.sports.model.Team, name: String): Boolean {
+        // Fixture names can be exact even when the stream-title matcher drops a word like "Club".
+        val fullName = fullTeamName(name)
+        if (' ' in fullName && fullName == fullTeamName(team.name)) return true
         val tokens = TeamNames.tokens(name).toSet()
         if (tokens.isEmpty()) return false
         if (TeamNames.keyOf(team).foundIn(tokens)) return true
