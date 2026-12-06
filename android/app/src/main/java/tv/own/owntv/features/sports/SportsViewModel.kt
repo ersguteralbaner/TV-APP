@@ -443,7 +443,7 @@ class SportsViewModel(
                         else watchReader.searchMatchChannels(m, rememberedFor)
                     updates.collect {
                         if (watchReader.playlistFingerprint() != key.playlist) {
-                            throw kotlinx.coroutines.CancellationException("Playlist changed during the sports search")
+                            throw kotlinx.coroutines.CancellationException()
                         }
                         emit(it)
                     }

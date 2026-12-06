@@ -72,7 +72,7 @@ edit('WatchReader.kt', [
             cache[m.key] = Raw(guide, event, likely, broadcastOptions, expiry)'''),
     ('''    override suspend fun fingerprint(): String = withContext(Dispatchers.IO) {
         val sources''', '''    override suspend fun fingerprint(): String = withContext(Dispatchers.IO) {
-        playlistFingerprint() + "|" + epgDao.newestProgrammeId()
+        playlistFingerprint() + '|' + epgDao.newestProgrammeId()
     }
 
     internal suspend fun playlistFingerprint(): String = withContext(Dispatchers.IO) {
